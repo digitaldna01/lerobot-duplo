@@ -88,7 +88,9 @@ USB 장치는 Windows에서 **usbipd-win**으로 넘겨줘야 보인다. 리눅�
 2. WSL 부팅/재연결마다: `duplo/tools/wsl_attach_arms.sh` (공유된 CH343을 전부 attach)
 3. 최초 1회: `/etc/wsl.conf`에 `[boot]\nsystemd=true`, `/etc/modules-load.d/duplo.conf`에 `cdc_acm` → `wsl --shutdown` 후 재시작. systemd가 있어야 udevd가 돌아 위 링크와 `dialout` 권한이 자동으로 잡힌다. 재시작 전에 당장 쓰려면 `sudo modprobe cdc_acm && sudo /lib/systemd/systemd-udevd --daemon && sudo udevadm trigger`.
 
-WSL 커널 6.6.87에는 `cdc_acm`, `uvcvideo`(카메라) 모듈이 들어 있다. usbipd 경유 통신 지연은 실측 0.5 ms/패킷으로 문제 없다.
+WSL 커널 6.6.87에는 `cdc_acm`, `uvcvideo`(카메라) 모듈이 들어 있다. usbipd 경유 시리얼 통신 지연은 실측 0.5 ms/패킷으로 문제 없다.
+
+**카메라 두 대는 WSL2에서 안 된다 (2026-09-20 실측).** 한 대는 640x480 MJPEG 29.7fps로 안정적이지만, 두 번째 스트림을 여는 순간 둘 중 하나가 USB 리셋으로 떨어져 usbipd에서 detach된다. Windows 컨트롤러를 분리해도(bus 4 / bus 7), 352x288로 낮춰도, `uvcvideo quirks=0x80`을 줘도 동일. 원인은 WSL의 가상 USB 컨트롤러(`vhci_hcd: vhci_get_frame_number: Not yet implemented`)가 isochronous 스트림 스케줄링을 구현하지 않은 것이라 우리 쪽에서 고칠 수 없다. 측정 도구는 [tools/camera_test.py](tools/camera_test.py). 탑뷰+손목 두 카메라가 필요한 Stage 1부터는 네이티브 리눅스가 필요하다.
 
 ## 4. 캘리브레이션 (새로)
 
