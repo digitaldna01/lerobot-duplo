@@ -7,7 +7,7 @@
 | 항목                   | 값                                                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GPU                    | NVIDIA GeForce RTX 3080, 10240 MiB, driver 591.86 (Windows)                                                                                             |
-| OS                     | Windows 11 + WSL2 2.6.3 (Ubuntu 20.04, kernel 6.6.87.2). **다음 주말 네이티브 Ubuntu 24.04 듀얼부팅 예정**                                              |
+| OS                     | Windows 11 + WSL2 2.6.3 (Ubuntu-24.04 배포판, kernel 6.6.87.2; 20.04 배포판은 2026-09-20 은퇴). **다음 주말 네이티브 Ubuntu 24.04 듀얼부팅 예정**       |
 | Python / 패키지        | Python 3.12.14 (uv 0.12.17), `uv sync --locked --extra feetech --extra test --extra dev --extra dataset`                                                |
 | torch                  | 2.11.0+cu128, torchvision 0.26.0+cu128, CUDA 사용 가능                                                                                                  |
 | lerobot                | v0.6.1 + 로컬 패치 2개 (토크 해제, 쓰기 재시도). 락: [desktop-lock.txt](desktop-lock.txt)                                                               |

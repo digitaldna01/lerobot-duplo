@@ -17,7 +17,7 @@ git clone <this repo> ~/duplo && cd ~/duplo
 
 ## 2. 가상환경 (uv, Python 3.12)
 
-lerobot 0.6.1은 `requires-python = ">=3.12"`다. 맥에서 쓰던 3.10으로는 설치되지 않는다. 패키지 관리는 `uv`로 한다 — 파이썬 3.12도 uv가 직접 받아오므로 apt/conda가 필요 없고 sudo도 안 쓴다. `uv.lock`이 리눅스에서 torch를 `cu128` 인덱스로 고정하고 있어 CUDA 빌드가 바로 설치된다 (드라이버 ≥ 570 필요; 2026-09-20 기준 591.86).
+lerobot 0.6.1은 `requires-python = ">=3.12"`다. 맥에서 쓰던 3.10으로는 설치되지 않는다. 패키지 관리는 `uv`로 한다 — Ubuntu 24.04는 시스템 파이썬이 3.12.3이라 uv가 그대로 쓰고(2026-09-20 확인), 20.04처럼 apt에 3.12가 없으면 uv가 직접 받아온다. 어느 쪽이든 apt/conda가 필요 없고 sudo도 안 쓴다. `uv.lock`이 리눅스에서 torch를 `cu128` 인덱스로 고정하고 있어 CUDA 빌드가 바로 설치된다 (드라이버 ≥ 570 필요; 2026-09-20 기준 591.86).
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH"   # ~/.bashrc 에도 추가
@@ -86,11 +86,17 @@ USB 장치는 Windows에서 **usbipd-win**으로 넘겨줘야 보인다. 리눅�
 
 1. Windows 관리자 PowerShell, 팔마다 한 번: `usbipd list` → `usbipd bind --busid <id>` (CH343 = `1a86:55d3`)
 2. WSL 부팅/재연결마다: `duplo/tools/wsl_attach_arms.sh` (공유된 CH343을 전부 attach)
-3. 최초 1회: `/etc/wsl.conf`에 `[boot]\nsystemd=true`, `/etc/modules-load.d/duplo.conf`에 `cdc_acm` → `wsl --shutdown` 후 재시작. systemd가 있어야 udevd가 돌아 위 링크와 `dialout` 권한이 자동으로 잡힌다. 재시작 전에 당장 쓰려면 `sudo modprobe cdc_acm && sudo /lib/systemd/systemd-udevd --daemon && sudo udevadm trigger`.
+3. 최초 1회 (배포판별로 다름):
+   - **Ubuntu-24.04 배포판**: systemd가 기본으로 켜져 있어 udevd가 이미 돈다. 위 §3의 udev 규칙만 넣으면 링크와 `dialout` 권한이 자동으로 잡히고, `cdc_acm`/`uvcvideo`도 udev가 장치 attach 때 자동 로드한다 (`/etc/modules-load.d/duplo.conf`에 `cdc_acm`, `uvcvideo`를 넣어 두면 보험). 대신 **Windows 실행 파일 interop이 깨져 있을 수 있다** — `cmd.exe`가 `Exec format error`면 부팅 시 `systemd-binfmt`가 WSLInterop 항목을 지운 것이다 (2026-09-20 발생). `wsl_attach_arms.sh`가 `cmd.exe`를 쓰므로 먼저 고친다:
+     `echo ':WSLInterop:M::MZ::/init:PF' | sudo tee /usr/lib/binfmt.d/WSLInterop.conf && sudo systemctl restart systemd-binfmt`, 확인은 `cmd.exe /c ver`.
+   - **Ubuntu 20.04 배포판** (구): `/etc/wsl.conf`에 `[boot]\nsystemd=true`, `/etc/modules-load.d/duplo.conf`에 `cdc_acm` → `wsl --shutdown` 후 재시작. 재시작 전에 당장 쓰려면 `sudo modprobe cdc_acm && sudo /lib/systemd/systemd-udevd --daemon && sudo udevadm trigger`.
+4. `sudo usermod -aG dialout,video $USER` 뒤 재로그인 전이라도 `sg dialout -c "uv run python duplo/tools/identify_arms.py"`, `sg video -c "..."` 로 바로 쓸 수 있다.
+
+**usbipd attach는 attach를 실행한 배포판에 묶인다.** 장치는 모든 WSL2 배포판에 보이지만, 그 배포판이 멈추면(`wsl --terminate`, 유휴 종료) 장치가 전부 detach된다 (2026-09-20: 20.04에서 attach한 상태로 20.04를 끄자 24.04에서 팔·카메라가 사라짐). attach는 항상 기본 배포판(24.04)에서 한다. 또 `/dev`(devtmpfs)는 배포판끼리 공유되므로, 다른 배포판의 udevd가 만든 `/dev/leader_*` 링크가 보일 수 있다 — 링크가 있어도 이 배포판에 규칙이 들어갔는지는 `ls /etc/udev/rules.d/`로 따로 확인한다.
 
 WSL 커널 6.6.87에는 `cdc_acm`, `uvcvideo`(카메라) 모듈이 들어 있다. usbipd 경유 시리얼 통신 지연은 실측 0.5 ms/패킷으로 문제 없다.
 
-**카메라 두 대는 WSL2에서 안 된다 (2026-09-20 실측).** 한 대는 640x480 MJPEG 29.7fps로 안정적이지만, 두 번째 스트림을 여는 순간 둘 중 하나가 USB 리셋으로 떨어져 usbipd에서 detach된다. Windows 컨트롤러를 분리해도(bus 4 / bus 7), 352x288로 낮춰도, `uvcvideo quirks=0x80`을 줘도 동일. 원인은 WSL의 가상 USB 컨트롤러(`vhci_hcd: vhci_get_frame_number: Not yet implemented`)가 isochronous 스트림 스케줄링을 구현하지 않은 것이라 우리 쪽에서 고칠 수 없다. 측정 도구는 [tools/camera_test.py](tools/camera_test.py). 탑뷰+손목 두 카메라가 필요한 Stage 1부터는 네이티브 리눅스가 필요하다.
+**카메라 두 대는 WSL2에서 안 된다 (2026-09-20 실측, 20.04·24.04 공통 — 커널 한계라 배포판을 바꿔도 같다).** 한 대는 640x480 MJPEG 29.7fps로 안정적이지만, 두 번째 스트림을 여는 순간 둘 중 하나가 USB 리셋으로 떨어져 usbipd에서 detach된다. Windows 컨트롤러를 분리해도(bus 4 / bus 7), 352x288로 낮춰도, `uvcvideo quirks=0x80`을 줘도 동일. 원인은 WSL의 가상 USB 컨트롤러(`vhci_hcd: vhci_get_frame_number: Not yet implemented`)가 isochronous 스트림 스케줄링을 구현하지 않은 것이라 우리 쪽에서 고칠 수 없다. 측정 도구는 [tools/camera_test.py](tools/camera_test.py). 단독 카메라는 24.04에서도 640x480 MJPG 기준 실행마다 26~33 fps로 편차가 있으니(같은 설정으로 25.9와 33.0이 모두 나옴), 녹화 전에 한 번 재고 `Record loop slower` 경고가 잦으면 다시 잰다. 탑뷰+손목 두 카메라가 필요한 Stage 1부터는 네이티브 리눅스가 필요하다.
 
 ## 4. 캘리브레이션 (새로)
 
