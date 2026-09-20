@@ -1,6 +1,6 @@
 # 데스크톱 셋업 (clone → 바로 작업)
 
-이 레포는 **lerobot v0.6.1 + 우리 패치 1개 + `duplo/` 프로젝트 폴더**다. 계획서 C3이 지정한 대로 최신 버전으로 시작한다.
+이 레포는 **lerobot v0.6.1 + 로컬 패치 4개 + `duplo/` 프로젝트 폴더**다. 계획서 C3이 지정한 대로 최신 버전으로 시작한다.
 
 ## 안 따라오는 것 두 가지
 
@@ -38,7 +38,7 @@ nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 
 ### 패치 확인
 
-로컬 패치 세 개가 적용되어 있어야 한다 (세 번째는 §5 참고).
+로컬 패치 네 개가 적용되어 있어야 한다 (3·4번은 §5 참고).
 
 1. 종료 시 토크 해제: 한 모터가 에러 플래그를 달고 있어도 나머지 모터의 토크를 계속 끈다.
 2. 쓰기 재시도: 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 하나가 유실되면(usbipd 경유에서 캘리브레이션 중 2회 관찰) 재시도 0회인 쓰기 경로가 그대로 중단되던 문제.
@@ -46,7 +46,8 @@ nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 ```bash
 grep -c "could not disable torque" src/lerobot/motors/motors_bus.py     # 1 이어야 함
 grep -c "default_num_write_retries" src/lerobot/motors/motors_bus.py    # 5 이어야 함
-uv run pytest tests/motors -q                                                # 회귀 테스트 포함 (78 passed)
+grep -c "_RerunLogWorker" src/lerobot/utils/rerun_visualization.py       # 3 이어야 함 (패치 4)
+uv run pytest tests/motors tests/utils/test_rerun_visualization.py -q       # 회귀 테스트 포함 (85 passed, 3 skipped)
 ```
 
 ## 3. 시리얼 / 카메라 경로 고정 (계획서 C15)
@@ -146,13 +147,17 @@ uv run lerobot-teleoperate \
 
 카메라까지 붙이려면 `--robot.cameras='{"top": {"type": "opencv", "index_or_path": "/dev/cam_top", "width": 640, "height": 480, "fps": 30, "fourcc": "MJPG"}}' --display_data=true`를 더한다 (`python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig; print(armconfig.teleop_command('top'))"` 가 전체 명령을 출력한다). **`fourcc: MJPG` 는 필수** — 기본값(YUYV)으로는 JYU2C 모듈이 프레임을 내놓지 않아 1초 warmup 에서 타임아웃 난다. 카메라를 붙이면 루프가 카메라 fps(30Hz)에 묶인다. 연습만 할 때는 카메라를 빼면 50Hz 이상으로 돈다.
 
-**WSL2 에서 `--display_data=true` 를 쓰지 말 것.** rerun 뷰어는 WSLg 가상 GPU 가 `R32Float` 텍스처를 지원하지 않아 뜨지 않고(`WGPU_BACKEND=gl` 도 소용없음), 뷰어가 없으면 rerun SDK 가 전송 버퍼가 찰 때까지 제어 루프를 블로킹해서 **팔로워가 토크 켠 채 얼고 Ctrl+C 도 안 먹는다** (2026-09-20 실제 발생. 비상시 팔로워 12V 를 뽑을 것). 대안: `duplo/tools/teleop_practice.py` (브라우저 MJPEG 미리보기), 또는 웹 뷰어 `uv run rerun --serve-web --port 9876 --web-viewer-port 9090 &` 를 먼저 띄우고 `--display_data=true --display_ip=127.0.0.1 --display_port=9876` 로 연결 (브라우저 http://localhost:9090). 단 뷰어를 켜면 녹화 루프가 17Hz 까지 떨어지므로 녹화 때는 끄는 게 낫다.
+**WSL2 의 rerun 뷰어는 CPU 렌더링으로만 뜬다 (2026-09-20 Ubuntu-24.04 실측).** WSL 에는 NVIDIA 가 CUDA·nvidia-smi·NVENC 만 넣어주고 Vulkan/OpenGL 드라이버는 넣어주지 않는다 (드라이버 버전 문제가 아님). 그래픽 GPU 가속은 Mesa 의 D3D12 위 OpenGL(`GALLIUM_DRIVER=d3d12`, 렌더러 `D3D12 (NVIDIA GeForce RTX 3080)`)뿐이고 Vulkan 은 CPU 구현(lavapipe)만 있다. rerun 은 wgpu 로 Vulkan 을 먼저 고르므로 24.04 에서는 **lavapipe 로 뷰어가 뜬다** — Wayland 창, 카메라 1대 스트리밍 시 코어 1개 90%, 470 MB. GL 백엔드로 GPU 를 잡아도 wgpu 가 `Adapter does not support drawing to texture format R32Float` 로 종료한다 (`WGPU_BACKEND=gl` 이 소용없던 이유). 20.04 는 Mesa 가 오래돼 이 Vulkan CPU 경로가 없거나 부족해 GL 로 떨어지면서 같은 R32Float 에러로 뷰어가 아예 안 떴다(추정. 20.04 는 은퇴해서 재현 불가).
+
+패치 4 이전에는 뷰어가 없으면 rerun SDK 의 내부 채널이 약 5초 만에 차서 `rr.log()` 가 제어 루프 안에서 영원히 블로킹됐고, 그 결과 **팔로워가 토크 켠 채 얼고 Ctrl+C 도 안 먹었다** (2026-09-20 실제 발생, 같은 날 하드웨어 없이 재현 확인). 패치 4 (`rerun_visualization.py`, 아래 참고) 이후에는 얼지 않는다 — 루프는 계속 돌고 3초 뒤 `Rerun viewer is not consuming data` 경고 한 줄이 뜨며 화면 프레임만 버려진다. 그래도 팔로워 12V 를 뽑는 비상정지 절차는 그대로 둔다. 24.04 에서 `--display_data=true` 는 써도 되지만 뷰어가 코어 하나를 차지하므로, 녹화 때는 끄거나 대안을 쓴다: `duplo/tools/teleop_practice.py` (브라우저 MJPEG 미리보기), 또는 웹 뷰어 `uv run rerun --serve-web --port 9876 --web-viewer-port 9090 &` 를 먼저 띄우고 `--display_data=true --display_ip=127.0.0.1 --display_port=9876` 로 연결 (브라우저 http://localhost:9090). 세션 로그의 "뷰어 켜면 녹화 루프 17Hz" 는 20.04 조건이라 24.04 에서 다시 재야 한다.
 
 **녹화 시 노출·화이트밸런스 고정.** 카메라 자동 노출은 팔이 들어올 때마다 밝기를 바꾼다. `armconfig.CAMERA_CONTROLS` (노출 120, WB 5200, 60Hz) 를 `lerobot-record` 전에 `uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig; armconfig.apply_camera_controls('top')"` 로 건다. 카메라를 뺐다 꽂으면 초기화된다. **조명을 바꾸면 값을 다시 잡아야 한다** — 2026-09-20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 전부 하얗게 날아간 적 있음. 조명(위치·밝기·색온도)은 캘리브레이션 이후 고정.
 
 **녹화 옵션 주의 (0.6.1).** `--dataset.video_encoding_batch_size` 를 1 보다 크게 주면 Esc 나 종료 시 `_meta.episodes` 가 None 이라 죽는다(에피소드 메타를 메모리에 모아 두는데 배치 인코더는 디스크에 있다고 가정). 기본값 1 을 쓰고, 인코더가 루프를 느리게 하면 `--dataset.encoder_threads=2`. `--dataset.no_stamp=true` 로 이름에 타임스탬프가 붙지 않게 한다. 같은 이름 폴더가 있으면 `FileExistsError` — 이어 녹화는 `--resume=true`, 새로 하려면 `rm -rf ~/.cache/huggingface/lerobot/<repo_id>`. 정책 실행·평가 녹화는 `lerobot-record` 가 아니라 **`lerobot-rollout --strategy.type=episodic --policy.path=...`** 이고 데이터셋 이름은 `rollout_` 로 시작해야 한다.
 
 **로컬 패치 3 (`lerobot_record.py`)**: "Record loop is running slower" 경고를 3초에 한 줄로 제한. 원래는 느린 루프마다 찍혀서 에피소드/리셋 안내가 안 보였다.
+
+**로컬 패치 4 (`rerun_visualization.py`, `lerobot_teleoperate.py`)**: rerun 로깅이 제어 루프를 절대 막지 못하게 함. `init_rerun` 이 백그라운드 스레드를 띄우고 `log_rerun_data` 는 최신 프레임 하나만 넘기고 즉시 반환한다(밀리면 이전 프레임 폐기). `shutdown_rerun` 은 SDK 의 최종 flush 를 3초 타임아웃으로 감싸고, 막혀 있으면 rerun 이 등록한 atexit flush 도 해제해 프로세스가 종료되게 한다. `lerobot-teleoperate` 의 종료 순서도 팔 토크 해제 → 시각화 종료로 바꿨다(원래는 반대라 flush 가 막히면 토크가 안 풀렸다). 회귀 테스트: `tests/utils/test_rerun_visualization.py` 의 "Local patch" 절. 동기 로깅으로 되돌리려면 `init_rerun(background=False)`.
 
 ## 6. Stage 0 종료 게이트
 

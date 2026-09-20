@@ -309,3 +309,92 @@ def test_log_rerun_data_blueprint_sent_only_once(mock_rerun):
     # Still only one blueprint, and the cached one is unchanged.
     assert len(blueprints) == 1
     assert rv.log_rerun_data.blueprint is first_blueprint
+
+
+# ── Local patch: background worker + bounded shutdown ─────────────────────────────────────────────
+
+
+def _install_shutdown_stub(rv, calls_holder):
+    """Give the mock `rerun` module a `rerun_shutdown` so shutdown_rerun() can exercise its path."""
+    import sys
+
+    def dummy_shutdown():
+        calls_holder.append("rerun_shutdown")
+
+    sys.modules["rerun"].rerun_shutdown = dummy_shutdown
+    return dummy_shutdown
+
+
+def test_log_rerun_data_returns_immediately_when_viewer_stalls(mock_rerun, monkeypatch):
+    """A viewer that never consumes must not block the control loop, and shutdown must not hang."""
+    import sys
+    import threading
+    import time
+
+    rv, calls, _blueprints = mock_rerun
+    monkeypatch.setattr(rv, "RERUN_SHUTDOWN_TIMEOUT_S", 0.2)
+    shutdown_calls: list[str] = []
+    _install_shutdown_stub(rv, shutdown_calls)
+
+    release = threading.Event()
+    entered = threading.Event()
+
+    def blocking_log(key, obj=None, **kwargs):
+        entered.set()
+        release.wait()  # simulates rr.log() stuck on a full channel
+        calls.append((key, obj, kwargs))
+
+    sys.modules["rerun"].log = blocking_log
+
+    rv.init_rerun(session_name="t")
+    try:
+        worst = 0.0
+        for i in range(20):
+            t0 = time.perf_counter()
+            rv.log_rerun_data(observation={"x": float(i)})
+            worst = max(worst, time.perf_counter() - t0)
+        assert worst < 0.1, f"log_rerun_data blocked for {worst:.3f}s"
+        assert entered.wait(1.0), "worker never started logging"
+        assert rv._worker.dropped > 0  # newest-frame-only queue dropped the backlog
+
+        t0 = time.perf_counter()
+        rv.shutdown_rerun()
+        assert time.perf_counter() - t0 < 2.0, "shutdown_rerun hung on a stalled viewer"
+        assert shutdown_calls == [], "SDK flush must be skipped when the worker is stuck (it would block too)"
+        assert rv._worker is None
+    finally:
+        release.set()
+
+
+def test_log_rerun_data_background_worker_logs_and_shutdown_flushes(mock_rerun):
+    """With a responsive viewer, frames reach rr.log from the worker and shutdown calls the SDK flush."""
+    import time
+
+    rv, calls, blueprints = mock_rerun
+    shutdown_calls: list[str] = []
+    _install_shutdown_stub(rv, shutdown_calls)
+
+    rv.init_rerun(session_name="t")
+    rv.log_rerun_data(observation={"x": 1.0}, action={"a": 2.0})
+
+    deadline = time.perf_counter() + 2.0
+    while time.perf_counter() < deadline and len(calls) < 2:
+        time.sleep(0.01)
+    assert _keys(calls) == ["observation.x", "action.a"]
+    assert len(blueprints) == 1
+
+    rv.shutdown_rerun()
+    assert shutdown_calls == ["rerun_shutdown"]
+    assert rv._worker is None
+
+    # Without a worker, logging falls back to the synchronous path.
+    rv.log_rerun_data(observation={"y": 3.0})
+    assert _keys(calls)[-1] == "observation.y"
+
+
+def test_init_rerun_sync_mode_has_no_worker(mock_rerun):
+    rv, calls, _ = mock_rerun
+    rv.init_rerun(session_name="t", background=False)
+    assert rv._worker is None
+    rv.log_rerun_data(observation={"x": 1.0})
+    assert _keys(calls) == ["observation.x"]

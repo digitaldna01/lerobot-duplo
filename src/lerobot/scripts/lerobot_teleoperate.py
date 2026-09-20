@@ -274,10 +274,12 @@ def teleoperate(cfg: TeleoperateConfig):
     except KeyboardInterrupt:
         pass
     finally:
-        if cfg.display_data:
-            shutdown_visualization(cfg.display_mode)
+        # Local patch: release the arms first. Shutting down the visualization backend can block
+        # (rerun with no viewer), and torque must be off before anything that might hang.
         teleop.disconnect()
         robot.disconnect()
+        if cfg.display_data:
+            shutdown_visualization(cfg.display_mode)
 
 
 def main():
