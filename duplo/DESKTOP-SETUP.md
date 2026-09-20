@@ -22,7 +22,7 @@ lerobot 0.6.1은 `requires-python = ">=3.12"`다. 맥에서 쓰던 3.10으로는
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH"   # ~/.bashrc 에도 추가
 uv python pin 3.12          # .python-version 은 gitignore 라 클론마다 한 번. 안 하면 시스템의 다른 파이썬을 집을 수 있다
-uv sync --locked --extra feetech --extra test --extra dev
+uv sync --locked --extra feetech --extra test --extra dev --extra dataset --extra viz --extra training   # dataset = 녹화·재생, viz = rerun, training = accelerate 등
 
 uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
@@ -38,7 +38,7 @@ nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 
 ### 패치 확인
 
-로컬 패치 두 개가 적용되어 있어야 한다.
+로컬 패치 세 개가 적용되어 있어야 한다 (세 번째는 §5 참고).
 
 1. 종료 시 토크 해제: 한 모터가 에러 플래그를 달고 있어도 나머지 모터의 토크를 계속 끈다.
 2. 쓰기 재시도: 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 하나가 유실되면(usbipd 경유에서 캘리브레이션 중 2회 관찰) 재시도 0회인 쓰기 경로가 그대로 중단되던 문제.
@@ -138,7 +138,15 @@ uv run lerobot-teleoperate \
 
 베이스라인 쌍을 바꾸려면 [tools/armconfig.py](tools/armconfig.py)의 `BASELINE_LEADER` / `BASELINE_FOLLOWER`(또는 환경변수 `DUPLO_LEADER=leader_left` 식)만 고치면 모든 툴에 반영된다.
 
-카메라까지 붙이려면 `--robot.cameras='{"top": {"type": "opencv", "index_or_path": "/dev/duplo_cam_top", "width": 640, "height": 480, "fps": 30}}'`를 더한다. 카메라를 붙이면 루프가 카메라 fps(30Hz)에 묶인다. 연습만 할 때는 카메라를 빼면 50Hz 이상으로 돈다.
+카메라까지 붙이려면 `--robot.cameras='{"top": {"type": "opencv", "index_or_path": "/dev/cam_top", "width": 640, "height": 480, "fps": 30, "fourcc": "MJPG"}}' --display_data=true`를 더한다 (`python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig; print(armconfig.teleop_command('top'))"` 가 전체 명령을 출력한다). **`fourcc: MJPG` 는 필수** — 기본값(YUYV)으로는 JYU2C 모듈이 프레임을 내놓지 않아 1초 warmup 에서 타임아웃 난다. 카메라를 붙이면 루프가 카메라 fps(30Hz)에 묶인다. 연습만 할 때는 카메라를 빼면 50Hz 이상으로 돈다.
+
+**WSL2 에서 `--display_data=true` 를 쓰지 말 것.** rerun 뷰어는 WSLg 가상 GPU 가 `R32Float` 텍스처를 지원하지 않아 뜨지 않고(`WGPU_BACKEND=gl` 도 소용없음), 뷰어가 없으면 rerun SDK 가 전송 버퍼가 찰 때까지 제어 루프를 블로킹해서 **팔로워가 토크 켠 채 얼고 Ctrl+C 도 안 먹는다** (2026-09-20 실제 발생. 비상시 팔로워 12V 를 뽑을 것). 대안: `duplo/tools/teleop_practice.py` (브라우저 MJPEG 미리보기), 또는 웹 뷰어 `uv run rerun --serve-web --port 9876 --web-viewer-port 9090 &` 를 먼저 띄우고 `--display_data=true --display_ip=127.0.0.1 --display_port=9876` 로 연결 (브라우저 http://localhost:9090). 단 뷰어를 켜면 녹화 루프가 17Hz 까지 떨어지므로 녹화 때는 끄는 게 낫다.
+
+**녹화 시 노출·화이트밸런스 고정.** 카메라 자동 노출은 팔이 들어올 때마다 밝기를 바꾼다. `armconfig.CAMERA_CONTROLS` (노출 120, WB 5200, 60Hz) 를 `lerobot-record` 전에 `uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig; armconfig.apply_camera_controls('top')"` 로 건다. 카메라를 뺐다 꽂으면 초기화된다. **조명을 바꾸면 값을 다시 잡아야 한다** — 2026-09-20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 전부 하얗게 날아간 적 있음. 조명(위치·밝기·색온도)은 캘리브레이션 이후 고정.
+
+**녹화 옵션 주의 (0.6.1).** `--dataset.video_encoding_batch_size` 를 1 보다 크게 주면 Esc 나 종료 시 `_meta.episodes` 가 None 이라 죽는다(에피소드 메타를 메모리에 모아 두는데 배치 인코더는 디스크에 있다고 가정). 기본값 1 을 쓰고, 인코더가 루프를 느리게 하면 `--dataset.encoder_threads=2`. `--dataset.no_stamp=true` 로 이름에 타임스탬프가 붙지 않게 한다. 같은 이름 폴더가 있으면 `FileExistsError` — 이어 녹화는 `--resume=true`, 새로 하려면 `rm -rf ~/.cache/huggingface/lerobot/<repo_id>`. 정책 실행·평가 녹화는 `lerobot-record` 가 아니라 **`lerobot-rollout --strategy.type=episodic --policy.path=...`** 이고 데이터셋 이름은 `rollout_` 로 시작해야 한다.
+
+**로컬 패치 3 (`lerobot_record.py`)**: "Record loop is running slower" 경고를 3초에 한 줄로 제한. 원래는 느린 루프마다 찍혀서 에피소드/리셋 안내가 안 보였다.
 
 ## 6. Stage 0 종료 게이트
 

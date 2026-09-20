@@ -76,15 +76,66 @@ POSITION_P_COEFFICIENT = int(os.getenv("DUPLO_P_GAIN", "24"))
 # 모터 이름은 SO-101 표준 순서 (ID 1..6)
 MOTORS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 
+# --- 카메라 ---------------------------------------------------------------
+# JoyandAI JYU2C-2083. udev 링크는 notes/99-duplo.rules (시리얼 기준).
+# fourcc 는 반드시 MJPG: 기본값(YUYV)으로는 이 모듈이 프레임을 내놓지 않는다 (2026-09-20 확인).
+# 두 스트림은 같은 해상도·fps 여야 한다 (계획서 C9).
+CAMERA_KW = {"type": "opencv", "width": 640, "height": 480, "fps": 30, "fourcc": "MJPG"}
+CAMERAS = {
+    "top": {"index_or_path": "/dev/cam_top", **CAMERA_KW},
+    "wrist": {"index_or_path": "/dev/cam_wrist", **CAMERA_KW},
+}
 
-def teleop_command() -> str:
-    """검증용 단일 팔 텔레옵 명령을 문자열로 만든다."""
-    return (
+# 노출·화이트밸런스 고정 (2026-09-20, 흰 종이 + 스탠드 간접광 기준). 자동이면 팔이 들어올 때마다
+# 밝기와 색이 바뀌어 에피소드 간 일관성이 깨진다. lerobot 의 OpenCV 카메라에는 이 옵션이 없어서
+# 툴이 카메라를 열기 직전에 v4l2-ctl 로 건다 (apply_camera_controls). 조명을 바꾸면 값을 다시 잡는다.
+#   exposure_time_absolute: 100 µs 단위. 120 = 12 ms. 종이가 안 날아가는 상한 근처.
+#   white_balance_temperature: 검은 책상이 중립 회색(BGR 편차 < 10)이 되는 값.
+#   power_line_frequency: 2 = 60 Hz (한국). LED 깜빡임 방지.
+CAMERA_CONTROLS = {
+    "auto_exposure": 1,
+    "exposure_time_absolute": 120,
+    "white_balance_automatic": 0,
+    "white_balance_temperature": 5200,
+    "power_line_frequency": 2,
+}
+
+
+def apply_camera_controls(*names: str) -> None:
+    """v4l2-ctl 로 CAMERA_CONTROLS 를 건다. 카메라를 열기 전에 호출. 없는 카메라는 건너뛴다."""
+    import shutil
+    import subprocess
+
+    v4l2_ctl = shutil.which("v4l2-ctl")
+    if not v4l2_ctl:
+        print("경고: v4l2-ctl 없음 (sudo apt install v4l-utils). 카메라가 자동 노출로 돈다.")
+        return
+    for n in names or ("top",):
+        dev = str(CAMERAS[n]["index_or_path"])
+        # auto 를 먼저 꺼야 수동 값이 'inactive' 가 아니게 된다
+        for k, v in CAMERA_CONTROLS.items():
+            subprocess.run([v4l2_ctl, "-d", dev, f"--set-ctrl={k}={v}"], check=False, capture_output=True)
+
+
+def cameras_json(*names: str) -> str:
+    """--robot.cameras 에 넣을 JSON. 인자 없으면 top 만."""
+    import json
+
+    names = names or ("top",)
+    return json.dumps({n: CAMERAS[n] for n in names})
+
+
+def teleop_command(*cameras: str) -> str:
+    """검증용 단일 팔 텔레옵 명령. 카메라 이름을 주면 --robot.cameras 와 rerun 표시를 붙인다."""
+    cmd = (
         "lerobot-teleoperate \\\n"
         f"  --robot.type={ROBOT_TYPE} --robot.port={FOLLOWER_PORT} --robot.id={FOLLOWER_ID} \\\n"
         f"  --robot.position_p_coefficient={POSITION_P_COEFFICIENT} \\\n"
         f"  --teleop.type={TELEOP_TYPE} --teleop.port={LEADER_PORT} --teleop.id={LEADER_ID}"
     )
+    if cameras:
+        cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true"
+    return cmd
 
 
 def calibrate_command(arm: Arm) -> str:

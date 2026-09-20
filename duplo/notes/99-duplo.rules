@@ -4,5 +4,6 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{seria
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14031825", SYMLINK+="follower_left",  MODE="0660", GROUP="dialout"
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14115168", SYMLINK+="leader_left",    MODE="0660", GROUP="dialout"
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14115175", SYMLINK+="follower_right", MODE="0660", GROUP="dialout"
-# Camera: fill in once connected (v4l2-ctl --list-devices; udevadm info -a -n /dev/video0 | grep serial)
-# SUBSYSTEM=="video4linux", ATTRS{serial}=="<camera serial>", ATTR{index}=="0", SYMLINK+="duplo_cam_top"
+# Cameras: JoyandAI JYU2C-2083 UVC modules (1bcf:2281). index 0 = capture node (index 1 is metadata).
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="1bcf", ATTRS{idProduct}=="2281", ATTRS{serial}=="JYU2C-2083-2602051", ATTR{index}=="0", SYMLINK+="cam_top"
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="1bcf", ATTRS{idProduct}=="2281", ATTRS{serial}=="JYU2C-2083-2602060", ATTR{index}=="0", SYMLINK+="cam_wrist"

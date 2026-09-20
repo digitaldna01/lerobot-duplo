@@ -224,6 +224,10 @@ class RecordConfig:
 """
 
 
+SLOW_LOOP_WARN_INTERVAL_S = 3.0
+_slow_loop = {"count": 0, "worst_hz": float("inf"), "last_warned": 0.0}
+
+
 @safe_stop_image_writer
 def record_loop(
     robot: Robot,
@@ -349,9 +353,17 @@ def record_loop(
 
         sleep_time_s: float = control_interval - dt_s
         if sleep_time_s < 0:
-            logging.warning(
-                f"Record loop is running slower ({1 / dt_s:.1f} Hz) than the target FPS ({fps} Hz). Dataset frames might be dropped and robot control might be unstable. Common causes are: 1) Camera FPS not keeping up 2) Policy inference taking too long 3) CPU starvation"
-            )
+            # Local patch: rate-limit this warning. It used to fire on every slow iteration, which buried
+            # the "Recording episode N" / reset prompts the operator needs to see.
+            _slow_loop["count"] += 1
+            _slow_loop["worst_hz"] = min(_slow_loop["worst_hz"], 1 / dt_s)
+            now = time.perf_counter()
+            if now - _slow_loop["last_warned"] >= SLOW_LOOP_WARN_INTERVAL_S:
+                logging.warning(
+                    f"Record loop slower than {fps} Hz: {_slow_loop['count']} slow iteration(s), "
+                    f"worst {_slow_loop['worst_hz']:.1f} Hz (camera fps / inference / CPU starvation)"
+                )
+                _slow_loop.update(count=0, worst_hz=float("inf"), last_warned=now)
 
         precise_sleep(max(sleep_time_s, 0.0))
 
