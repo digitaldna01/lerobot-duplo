@@ -176,3 +176,6 @@ outputs/
 *.urdf
 *.xml
 *.part
+
+# local-only session notes (duplo)
+.private_notes/
