@@ -7,8 +7,9 @@
     python duplo/tools/teleop_practice.py --camera-only     # 팔 없이 카메라 미리보기만
     python duplo/tools/teleop_practice.py --pairs right left # 양쪽 쌍 동시 (리더_left->팔로워_left, 리더_right->팔로워_right)
 
-rerun 뷰어(--display_data)는 WSL2 의 가상 GPU 에서 뜨지 않고, 뜨지 않으면 SDK 가 루프를 막아
-Ctrl+C 도 안 먹는다. 그래서 여기서는 OpenCV(headless) 로 JPEG 만 만들어 HTTP 로 흘린다.
+rerun 뷰어(--display_data)는 WSL2 에서 CPU 렌더링으로만 떠서 코어 하나를 차지한다 (GPU Vulkan 없음).
+뷰어가 없을 때 SDK 가 루프를 막던 문제는 로컬 패치 4 로 막았지만, 여기서는 가볍게 OpenCV(headless) 로
+JPEG 만 만들어 HTTP 로 흘린다. 자세한 건 duplo/DESKTOP-SETUP.md §5.
 Ctrl+C 로 종료하면 양쪽 토크가 풀리고 팔로워 온도를 찍는다.
 """
 
