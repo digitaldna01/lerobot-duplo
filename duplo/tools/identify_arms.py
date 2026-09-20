@@ -1,22 +1,19 @@
 """
-연결된 SO-101 팔들이 각각 어느 포트인지 식별하고, 텔레옵 명령을 출력한다.
+연결된 SO-101 팔을 식별한다. 캘리브레이션 전에도 쓸 수 있다.
 
-식별 방법은 두 가지다.
-1. 전압으로 리더/팔로워 구분: 리더는 7.4V 모터(약 7.7V), 팔로워는 12V 모터(약 12.2V).
-2. 모터 EEPROM(Homing_Offset / Min / Max)을 캘리브레이션 JSON과 대조.
-   캘리브레이션 값은 팔마다 고유해서 포트 이름이 바뀌어도 어느 팔인지 알 수 있다.
+식별 순서:
+  1. USB 시리얼 (sysfs) -> armconfig.ARMS 표와 대조. 가장 확실하다.
+  2. 캘리브레이션 파일이 있으면 모터 EEPROM(홈 오프셋/범위)과 일치하는지 확인.
+  3. 전압으로 리더(7.4V)/팔로워(12V) 교차 검증.
 
-아직 캘리브레이션을 안 했다면 2번은 건너뛰고 1번만 나온다. 그래도 어느 포트가
-리더이고 팔로워인지는 알 수 있으므로 첫 캘리브레이션 전에 쓰기 좋다.
+같은 장치가 /dev/leader_*, /dev/follower_* 링크와 /dev/ttyACM* 로 두 번 잡히면 한 번만 검사한다.
 
-실행:
-    source .venv/bin/activate
     python duplo/tools/identify_arms.py
-포트는 duplo/tools/armconfig.py 에서 읽는다.
 """
 
 import glob
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -27,16 +24,26 @@ from lerobot.utils.constants import HF_LEROBOT_CALIBRATION
 sys.path.insert(0, str(Path(__file__).parent))
 import armconfig as cfg  # noqa: E402
 
-# lerobot 0.6.x 의 캘리브레이션 폴더 (0.4.x 의 so100_follower / so100_leader 가 아니다)
-KNOWN = {
-    "follower": HF_LEROBOT_CALIBRATION / "robots" / "so_follower" / f"{cfg.FOLLOWER_ID}.json",
-    "leader": HF_LEROBOT_CALIBRATION / "teleoperators" / "so_leader" / f"{cfg.LEADER_ID}.json",
-}
+
+def calibration_path(arm: cfg.Arm) -> Path:
+    return HF_LEROBOT_CALIBRATION / arm.calibration_subdir / f"{arm.name}.json"
 
 
 def signature_from_json(path: Path):
     data = json.loads(path.read_text())
     return tuple((data[m]["homing_offset"], data[m]["range_min"], data[m]["range_max"]) for m in cfg.MOTORS)
+
+
+def usb_serial(port: str) -> str | None:
+    """/dev/ttyACMn -> USB 장치의 serial 속성. udev 없이 sysfs 로 읽는다."""
+    tty = os.path.basename(os.path.realpath(port))
+    dev = Path(f"/sys/class/tty/{tty}/device")
+    for _ in range(4):  # interface -> usb device 로 올라간다
+        f = dev / "serial"
+        if f.is_file():
+            return f.read_text().strip()
+        dev = dev / ".."
+    return None
 
 
 def probe(port: str):
@@ -62,45 +69,72 @@ def probe(port: str):
 
 
 def main() -> int:
-    known = {label: signature_from_json(p) for label, p in KNOWN.items() if p.is_file()}
-    if not known:
-        print("캘리브레이션 파일이 아직 없다. 전압으로만 구분한다.\n")
-
-    ports = sorted({p for pattern in cfg.PORT_GLOBS for p in glob.glob(pattern)})
-    if not ports:
+    # 같은 장치는 한 번만: 링크 이름을 우선한다
+    by_real: dict[str, str] = {}
+    for pattern in cfg.PORT_GLOBS:
+        for p in sorted(glob.glob(pattern)):
+            by_real.setdefault(os.path.realpath(p), p)
+    if not by_real:
         print(f"포트를 찾지 못했다. 검색 패턴: {cfg.PORT_GLOBS}")
         print("udev 규칙을 만들었는지, dialout 그룹에 속해 있는지 확인할 것.")
         return 1
 
-    print(f"포트 {len(ports)}개 발견\n")
-    found_ports: dict[str, str] = {}
-    for port in ports:
+    print(f"장치 {len(by_real)}개 발견\n")
+    seen: dict[str, str] = {}  # arm.name -> port
+    problems = 0
+    for real, port in sorted(by_real.items(), key=lambda kv: kv[1]):
+        serial = usb_serial(real)
+        arm = cfg.ARMS_BY_SERIAL.get(serial or "")
         try:
             sig, volt, ids = probe(port)
         except Exception as e:
             print(f"{port}: 열기 실패 ({type(e).__name__}: {e})")
+            problems += 1
             continue
         if sig is None:
             print(f"{port}: 모터 6개 중 {len(ids)}개만 응답 {ids} (케이블/전원 확인)")
+            problems += 1
             continue
-        kind = "leader(7.4V)" if volt < 10 else "follower(12V)"
-        match = next((label for label, s in known.items() if s == sig), None)
-        note = match if match else "캘리브레이션 미일치 (아직 안 했거나 다른 팔)"
-        print(f"{port}: {volt:.1f}V {kind:15s} -> {note}")
-        found_ports[match or kind.split("(")[0]] = port
 
-    print("\n--- armconfig.py 설정값 ---")
-    print(f"FOLLOWER_PORT = {cfg.FOLLOWER_PORT}")
-    print(f"LEADER_PORT   = {cfg.LEADER_PORT}")
-    for role in ("follower", "leader"):
-        detected = found_ports.get(role)
-        configured = cfg.FOLLOWER_PORT if role == "follower" else cfg.LEADER_PORT
-        if detected and detected != configured:
-            print(f"  경고: {role} 가 {detected} 에서 발견됐다. armconfig.py 를 고칠 것.")
+        kind = "leader" if volt < 10 else "follower"
+        if arm is None:
+            print(f"{port}: serial={serial} {volt:.1f}V {kind} -> armconfig.ARMS 에 없는 팔")
+            problems += 1
+            continue
 
-    print("\n--- 텔레옵 명령 ---")
+        notes = []
+        if kind != arm.role:
+            notes.append(f"전압이 {kind} 인데 표에는 {arm.role} (시리얼/케이블 확인!)")
+            problems += 1
+        cal = calibration_path(arm)
+        if not cal.is_file():
+            notes.append("캘리브레이션 없음")
+        elif signature_from_json(cal) != sig:
+            notes.append("캘리브레이션 파일과 EEPROM 불일치 (재캘리브레이션 필요)")
+            problems += 1
+        else:
+            notes.append("캘리브레이션 일치")
+        if os.path.realpath(arm.port) != real:
+            notes.append(f"udev 링크 {arm.port} 가 이 장치를 가리키지 않는다")
+            problems += 1
+        seen[arm.name] = port
+        print(f"{port}: {arm.name:22s} {volt:.1f}V  {'; '.join(notes)}")
+
+    print("\n--- 팔 4개 ---")
+    for arm in cfg.ARMS:
+        mark = "OK " if arm.name in seen else "없음"
+        print(f"  {mark} {arm.name:22s} serial={arm.serial}  {arm.note}")
+
+    print("\n--- 캘리브레이션 (아직 없는 팔) ---")
+    todo = [a for a in cfg.ARMS if not calibration_path(a).is_file()]
+    for a in todo:
+        print(cfg.calibrate_command(a))
+    if not todo:
+        print("(4개 모두 있음)")
+
+    print(f"\n--- 베이스라인 텔레옵: {cfg.BASELINE_LEADER.name} -> {cfg.BASELINE_FOLLOWER.name} ---")
     print(cfg.teleop_command())
-    return 0
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+# Duplo SO-101 arms (CH343 USB serial, 1a86:55d3). Serials/roles: duplo/tools/armconfig.py ARMS.
+# Install: sudo cp duplo/notes/99-duplo.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules && sudo udevadm trigger
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14115209", SYMLINK+="leader_right",   MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14031825", SYMLINK+="follower_left",  MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14115168", SYMLINK+="leader_left",    MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5B14115175", SYMLINK+="follower_right", MODE="0660", GROUP="dialout"
+# Camera: fill in once connected (v4l2-ctl --list-devices; udevadm info -a -n /dev/video0 | grep serial)
+# SUBSYSTEM=="video4linux", ATTRS{serial}=="<camera serial>", ATTR{index}=="0", SYMLINK+="duplo_cam_top"

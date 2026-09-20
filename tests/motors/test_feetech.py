@@ -561,3 +561,26 @@ def test_disconnect_disables_torque_on_remaining_motors_despite_error(mock_motor
     assert not bus.is_connected
     assert all(mock_motors.stubs[stub].wait_called() for stub in torque_stubs.values())
     assert all(mock_motors.stubs[lock_stubs[id_]].wait_called() for id_ in (2, 3))
+
+
+def test_write_survives_one_lost_status_packet(mock_motors, dummy_motors):
+    """Local patch: a single lost status packet (seen over USB/IP during calibration) must not make a
+    plain `write()` raise. Writes get at least `default_num_write_retries` extra attempts."""
+    addr, length = STS_SMS_SERIES_CONTROL_TABLE["Torque_Enable"]
+    stub = mock_motors.build_write_stub(addr, length, 1, 0, num_invalid_try=1)
+    bus = FeetechMotorsBus(port=mock_motors.port, motors=dummy_motors)
+    bus.connect(handshake=False)
+
+    bus.write("Torque_Enable", "dummy_1", 0, normalize=False)  # num_retry defaults to 0 -> floored to 2
+
+    assert mock_motors.stubs[stub].calls == 2
+
+
+def test_write_still_raises_when_all_retries_fail(mock_motors, dummy_motors):
+    addr, length = STS_SMS_SERIES_CONTROL_TABLE["Torque_Enable"]
+    mock_motors.build_write_stub(addr, length, 1, 0, num_invalid_try=10)
+    bus = FeetechMotorsBus(port=mock_motors.port, motors=dummy_motors)
+    bus.connect(handshake=False)
+
+    with pytest.raises(ConnectionError, match="after 3 tries"):
+        bus.write("Torque_Enable", "dummy_1", 0, normalize=False)

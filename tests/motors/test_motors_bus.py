@@ -173,7 +173,7 @@ def test_write(data_name, id_, value, dummy_motors):
         value,
         num_retry=0,
         raise_on_error=True,
-        err_msg=f"Failed to write '{data_name}' on {id_=} with '{value}' after 1 tries.",
+        err_msg=f"Failed to write '{data_name}' on {id_=} with '{value}' after {bus.default_num_write_retries + 1} tries.",
     )
     mock__encode_sign.assert_called_once_with(data_name, {id_: value})
     if data_name in bus.normalized_data:
@@ -318,7 +318,7 @@ def test_sync_write_by_single_value(data_name, value, dummy_motors):
         ids_values,
         num_retry=0,
         raise_on_error=True,
-        err_msg=f"Failed to sync write '{data_name}' with {ids_values=} after 1 tries.",
+        err_msg=f"Failed to sync write '{data_name}' with {ids_values=} after {bus.default_num_write_retries + 1} tries.",
     )
     mock__encode_sign.assert_called_once_with(data_name, ids_values)
     if data_name in bus.normalized_data:
@@ -353,7 +353,7 @@ def test_sync_write_by_value_dict(data_name, ids_values, dummy_motors):
         ids_values,
         num_retry=0,
         raise_on_error=True,
-        err_msg=f"Failed to sync write '{data_name}' with {ids_values=} after 1 tries.",
+        err_msg=f"Failed to sync write '{data_name}' with {ids_values=} after {bus.default_num_write_retries + 1} tries.",
     )
     mock__encode_sign.assert_called_once_with(data_name, ids_values)
     if data_name in bus.normalized_data:

@@ -8,25 +8,30 @@
 사용 예:
   source .venv/bin/activate
   python duplo/tools/motor_hold_step_test.py \
-      --port /dev/duplo_follower --id duplo_follower --motor wrist_roll
-리더 팔은 --leader 를 붙인다 (예: --port /dev/duplo_leader --id duplo_leader --leader).
+      --port /dev/follower_right --id follower_right --motor wrist_roll
+리더 팔은 --leader 를 붙인다 (예: --port /dev/leader_right --id leader_right --leader).
 """
+
 import argparse
 import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--port", required=True)
-parser.add_argument("--id", required=True, help="캘리브레이션 id (예: duplo_follower)")
+parser.add_argument("--id", required=True, help="캘리브레이션 id (예: follower_left)")
 parser.add_argument("--motor", default="wrist_roll")
-parser.add_argument("--leader", action="store_true", help="리더 팔 사용 (캘리브레이션 폴더 teleoperators/so_leader)")
+parser.add_argument(
+    "--leader", action="store_true", help="리더 팔 사용 (캘리브레이션 폴더 teleoperators/so_leader)"
+)
 parser.add_argument("--step", type=int, default=20)
 args = parser.parse_args()
 
 if args.leader:
     from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
+
     dev = SO101Leader(SO101LeaderConfig(id=args.id, port=args.port))
 else:
     from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
+
     dev = SO101Follower(SO101FollowerConfig(id=args.id, port=args.port))
 
 F, m = dev.bus, args.motor
@@ -40,7 +45,9 @@ def watch(goal, seconds, tag):
         pos = F.read("Present_Position", m, normalize=False)
         vel = F.read("Present_Velocity", m, normalize=False)
         load = F.read("Present_Load", m, normalize=False)
-        print(f"  {tag:9s} t={time.perf_counter()-t0:4.1f}s pos={pos:5d} err={goal-pos:+5d} vel={vel:6d} load={load:5d}")
+        print(
+            f"  {tag:9s} t={time.perf_counter() - t0:4.1f}s pos={pos:5d} err={goal - pos:+5d} vel={vel:6d} load={load:5d}"
+        )
         if abs(goal - pos) > 40:
             F.write("Torque_Enable", m, 0)
             print("  >>> RUNAWAY: 목표와 반대로/멀리 움직임 -> 토크 차단. 이 모터는 비정상.")

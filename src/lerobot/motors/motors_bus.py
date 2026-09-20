@@ -344,6 +344,9 @@ class SerialMotorsBus(MotorsBusBase):
     available_baudrates: list[int]
     default_baudrate: int
     default_timeout: int
+    # Local patch: minimum number of extra attempts for every write. A single lost status packet (seen over
+    # USB/IP) used to abort calibration because writes defaulted to 0 retries while reads had 2.
+    default_num_write_retries: int = 2
     model_baudrate_table: dict[str, dict]
     model_ctrl_table: dict[str, dict]
     model_encoding_table: dict[str, dict]
@@ -1102,7 +1105,8 @@ class SerialMotorsBus(MotorsBusBase):
 
         int_value = self._encode_sign(data_name, {id_: int_value})[id_]
 
-        err_msg = f"Failed to write '{data_name}' on {id_=} with '{int_value}' after {num_retry + 1} tries."
+        tries = max(num_retry, self.default_num_write_retries) + 1
+        err_msg = f"Failed to write '{data_name}' on {id_=} with '{int_value}' after {tries} tries."
         self._write(addr, length, id_, int_value, num_retry=num_retry, raise_on_error=True, err_msg=err_msg)
 
     def _write(
@@ -1117,6 +1121,7 @@ class SerialMotorsBus(MotorsBusBase):
         err_msg: str = "",
     ) -> tuple[int, int]:
         data = self._serialize_data(value, length)
+        num_retry = max(num_retry, self.default_num_write_retries)
         for n_try in range(1 + num_retry):
             comm, error = self.packet_handler.writeTxRx(self.port_handler, motor_id, addr, length, data)
             if self._is_comm_success(comm):
@@ -1263,7 +1268,8 @@ class SerialMotorsBus(MotorsBusBase):
 
         int_ids_values = self._encode_sign(data_name, int_ids_values)
 
-        err_msg = f"Failed to sync write '{data_name}' with ids_values={int_ids_values} after {num_retry + 1} tries."
+        tries = max(num_retry, self.default_num_write_retries) + 1
+        err_msg = f"Failed to sync write '{data_name}' with ids_values={int_ids_values} after {tries} tries."
         self._sync_write(
             addr, length, int_ids_values, num_retry=num_retry, raise_on_error=True, err_msg=err_msg
         )
@@ -1278,6 +1284,7 @@ class SerialMotorsBus(MotorsBusBase):
         err_msg: str = "",
     ) -> int:
         self._setup_sync_writer(ids_values, addr, length)
+        num_retry = max(num_retry, self.default_num_write_retries)
         for n_try in range(1 + num_retry):
             comm = self.sync_writer.txPacket()
             if self._is_comm_success(comm):

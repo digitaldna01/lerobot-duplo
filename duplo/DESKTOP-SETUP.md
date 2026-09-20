@@ -15,38 +15,38 @@
 git clone <this repo> ~/duplo && cd ~/duplo
 ```
 
-## 2. 가상환경 (Python 3.12 이상)
+## 2. 가상환경 (uv, Python 3.12)
 
-lerobot 0.6.1은 `requires-python = ">=3.12"`다. 맥에서 쓰던 3.10으로는 설치되지 않는다.
+lerobot 0.6.1은 `requires-python = ">=3.12"`다. 맥에서 쓰던 3.10으로는 설치되지 않는다. 패키지 관리는 `uv`로 한다 — 파이썬 3.12도 uv가 직접 받아오므로 apt/conda가 필요 없고 sudo도 안 쓴다. `uv.lock`이 리눅스에서 torch를 `cu128` 인덱스로 고정하고 있어 CUDA 빌드가 바로 설치된다 (드라이버 ≥ 570 필요; 2026-09-20 기준 591.86).
 
 ```bash
-sudo apt install python3.12 python3.12-venv     # 없으면
-python3.12 -m venv .venv && source .venv/bin/activate
+curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH"   # ~/.bashrc 에도 추가
+uv python pin 3.12          # .python-version 은 gitignore 라 클론마다 한 번. 안 하면 시스템의 다른 파이썬을 집을 수 있다
+uv sync --locked --extra feetech --extra test --extra dev
 
-# torch를 CUDA 빌드로 먼저 (기본 PyPI 빌드는 CPU일 수 있다)
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-
-pip install -e ".[feetech]" pytest
-python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 ```
 
-CUDA 버전이 다르면 `cu126` 대신 맞는 인덱스를 쓴다. 위 두 출력을 Stage 0 인벤토리에 그대로 붙여 넣는다.
+이후 모든 명령은 `uv run <명령>` 으로 실행한다 (`lerobot-calibrate`, `lerobot-teleoperate`, `python duplo/tools/...`). `source .venv/bin/activate` 도 된다. 위 두 출력을 Stage 0 인벤토리에 그대로 붙여 넣는다.
 
 설치 직후 **커밋 해시까지 고정**한다. 계획서 Stage 0이 요구하는 락파일이다.
 
 ```bash
-pip freeze > duplo/notes/desktop-lock.txt
-git rev-parse HEAD >> duplo/notes/desktop-lock.txt
+{ echo "# desktop lock — $(date -I) — uv $(uv --version | cut -d' ' -f2), $(uv run python --version)"; uv pip freeze; echo "# git HEAD"; git rev-parse HEAD; } > duplo/notes/desktop-lock.txt
 ```
 
 ### 패치 확인
 
-종료 시 토크 해제 패치가 적용되어 있어야 한다.
+로컬 패치 두 개가 적용되어 있어야 한다.
+
+1. 종료 시 토크 해제: 한 모터가 에러 플래그를 달고 있어도 나머지 모터의 토크를 계속 끈다.
+2. 쓰기 재시도: 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 하나가 유실되면(usbipd 경유에서 캘리브레이션 중 2회 관찰) 재시도 0회인 쓰기 경로가 그대로 중단되던 문제.
 
 ```bash
-grep -c "could not disable torque" src/lerobot/motors/motors_bus.py   # 1 이어야 함
-pytest tests/motors -q                                                # 회귀 테스트 포함
+grep -c "could not disable torque" src/lerobot/motors/motors_bus.py     # 1 이어야 함
+grep -c "default_num_write_retries" src/lerobot/motors/motors_bus.py    # 5 이어야 함
+uv run pytest tests/motors -q                                                # 회귀 테스트 포함 (78 passed)
 ```
 
 ## 3. 시리얼 / 카메라 경로 고정 (계획서 C15)
@@ -58,40 +58,54 @@ udevadm info -a -n /dev/ttyACM0 | grep -m1 -E 'ATTRS\{serial\}|ATTRS\{idVendor\}
 v4l2-ctl --list-devices
 ```
 
-`/etc/udev/rules.d/99-duplo.rules`:
-
-```
-SUBSYSTEM=="tty", ATTRS{serial}=="<리더 시리얼>",   SYMLINK+="duplo_leader"
-SUBSYSTEM=="tty", ATTRS{serial}=="<팔로워 시리얼>", SYMLINK+="duplo_follower"
-SUBSYSTEM=="video4linux", ATTRS{serial}=="<카메라 시리얼>", ATTR{index}=="0", SYMLINK+="duplo_cam_top"
-```
+규칙 파일은 레포에 있다: [notes/99-duplo.rules](notes/99-duplo.rules). 팔 4개의 CH343 시리얼이 들어 있고, 출처는 [tools/armconfig.py](tools/armconfig.py)의 `ARMS` 표다.
 
 ```bash
+sudo cp duplo/notes/99-duplo.rules /etc/udev/rules.d/99-duplo.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
-ls -l /dev/duplo_*
+ls -l /dev/leader_* /dev/follower_*
 sudo usermod -aG dialout,video $USER      # 재로그인 필요
 ```
 
-어느 포트가 리더이고 팔로워인지는 전압으로 구분된다. 캘리브레이션 전에도 확인할 수 있다.
+```
+/dev/leader_right   -> 오른쪽 리더   (5B14115209)  ┐ 베이스라인 쌍
+/dev/follower_right -> 오른쪽 팔로워 (5B14115175)  ┘
+/dev/leader_left    -> 왼쪽 리더     (5B14115168)
+/dev/follower_left  -> 왼쪽 팔로워   (5B14031825)
+```
+
+카메라 줄은 카메라를 붙인 뒤 시리얼을 채운다(`v4l2-ctl --list-devices`, `udevadm info -a -n /dev/video0 | grep serial`).
 
 ```bash
-python duplo/tools/identify_arms.py       # 리더 7.4V, 팔로워 12V로 구분해 출력
+uv run python duplo/tools/identify_arms.py       # USB 시리얼로 4개 팔을 식별하고 전압(리더 7.4V / 팔로워 12V)으로 교차 검증
 ```
+
+### WSL2 (Windows 위 우분투)인 경우
+
+USB 장치는 Windows에서 **usbipd-win**으로 넘겨줘야 보인다. 리눅스 네이티브면 이 절은 건너뛴다.
+
+1. Windows 관리자 PowerShell, 팔마다 한 번: `usbipd list` → `usbipd bind --busid <id>` (CH343 = `1a86:55d3`)
+2. WSL 부팅/재연결마다: `duplo/tools/wsl_attach_arms.sh` (공유된 CH343을 전부 attach)
+3. 최초 1회: `/etc/wsl.conf`에 `[boot]\nsystemd=true`, `/etc/modules-load.d/duplo.conf`에 `cdc_acm` → `wsl --shutdown` 후 재시작. systemd가 있어야 udevd가 돌아 위 링크와 `dialout` 권한이 자동으로 잡힌다. 재시작 전에 당장 쓰려면 `sudo modprobe cdc_acm && sudo /lib/systemd/systemd-udevd --daemon && sudo udevadm trigger`.
+
+WSL 커널 6.6.87에는 `cdc_acm`, `uvcvideo`(카메라) 모듈이 들어 있다. usbipd 경유 통신 지연은 실측 0.5 ms/패킷으로 문제 없다.
 
 ## 4. 캘리브레이션 (새로)
 
-베이스라인 한 쌍만 잡는다(계획서 C4). 결함 이력이 없는 조합은 **오른쪽 리더 + 왼쪽 팔로워**다. 근거는 [notes/hardware-notes.md](notes/hardware-notes.md).
+**팔 4개를 전부 잡는다.** 캘리브레이션은 팔마다 독립(홈 오프셋 + 범위를 그 팔의 파일에 저장)이라 리더-팔로워를 쌍으로 맞추는 게 아니고, 어떤 리더든 어떤 팔로워든 조합할 수 있다. Stage 0~7의 베이스라인 쌍은 **오른쪽 리더 + 오른쪽 팔로워**다(2026-09-20 결정. 오른쪽 팔로워의 9/12 wrist_roll 이력은 재캘리브레이션·점검으로 정상 확인. 왼쪽 리더는 전원 단절 원인 미확인이라 보류. 이력은 [notes/hardware-notes.md](notes/hardware-notes.md)). 나머지 둘은 예비이자 Stage 8 양팔용.
 
 ```bash
-lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/duplo_follower --robot.id=duplo_follower
-lerobot-calibrate --teleop.type=so101_leader  --teleop.port=/dev/duplo_leader  --teleop.id=duplo_leader
+uv run lerobot-calibrate --teleop.type=so101_leader  --teleop.port=/dev/leader_right  --teleop.id=leader_right
+uv run lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/follower_left  --robot.id=follower_left
+uv run lerobot-calibrate --teleop.type=so101_leader  --teleop.port=/dev/leader_left   --teleop.id=leader_left
+uv run lerobot-calibrate --robot.type=so101_follower --robot.port=/dev/follower_right --robot.id=follower_right
 ```
 
-저장 위치는 0.6.x 기준으로 아래와 같다. 0.4.x의 `so100_follower` / `so100_leader`가 아니다.
+`identify_arms.py`가 아직 없는 팔의 명령을 그대로 출력해 준다. 저장 위치는 0.6.x 기준으로 아래와 같다. 0.4.x의 `so100_follower` / `so100_leader`가 아니다.
 
 ```
-~/.cache/huggingface/lerobot/calibration/robots/so_follower/duplo_follower.json
-~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/duplo_leader.json
+~/.cache/huggingface/lerobot/calibration/robots/so_follower/follower_{left,right}.json
+~/.cache/huggingface/lerobot/calibration/teleoperators/so_leader/leader_{left,right}.json
 ```
 
 끝나면 Stage 0 산출물로 레포에 넣는다.
@@ -101,24 +115,26 @@ mkdir -p duplo/calibration
 cp -r ~/.cache/huggingface/lerobot/calibration/* duplo/calibration/
 ```
 
-캘리브레이션 요령: "middle position" 프롬프트에서 손목 회전을 회전 범위의 **정중앙**에 두고, 리더와 팔로워를 같은 자세로 맞춘다. 범위 기록 단계에서는 케이블 스톱까지만 부드럽게 돌리고 억지로 넘기지 않는다. 맥에서 이걸 놓쳐서 손목 범위가 엔코더 wrap을 걸쳐 기록됐고, 결국 모터가 하드스톱을 밀며 51°C까지 가열된 적이 있다.
+캘리브레이션 요령: "middle position" 프롬프트에서 손목 회전을 회전 범위의 **정중앙**에 두고, 리더와 팔로워를 같은 자세로 맞춘다. 범위 기록 단계에서는 케이블 스톱까지만 부드럽게 돌리고 억지로 넘기지 않는다. 맥에서 이걸 놓쳐서 손목 범위가 엔코더 wrap을 걸쳐 기록됐고, 결국 모터가 하드스톱을 밀며 51°C까지 가열된 적이 있다. 0.6.x는 wrist_roll을 full-turn 관절로 보고 범위를 기록하지 않고 0~4095로 고정하므로(`so_follower.py` `full_turn_motor`), wrist_roll에서 캘리브레이션이 정하는 건 middle position의 홈 오프셋뿐이다. 정중앙에서 300틱 이상 어긋나면 가동 범위 한쪽 끝이 wrap을 넘어 튀므로 재캘리브레이션한다.
+
+`Failed to write ... There is no status packet!`로 중단되면 응답 패킷 하나가 유실된 것이다(2026-09-20 두 팔에서 각 1회; 정상 상태에서 14,400패킷 무실패). 쓰기 재시도 패치(2번 항목)가 이걸 흡수하므로 패치가 적용됐는지 확인하고 다시 실행한다.
 
 ## 5. 검증
 
 ```bash
-python duplo/tools/identify_arms.py      # 이제 캘리브레이션까지 대조해 팔을 식별한다
+uv run python duplo/tools/identify_arms.py      # 4개 팔: 시리얼·전압·캘리브레이션 파일·udev 링크를 모두 대조. 문제 있으면 종료 코드 1
 ```
 
-출력 마지막의 텔레옵 명령을 그대로 실행한다. 형태는 이렇다.
+출력 마지막의 베이스라인 텔레옵 명령을 그대로 실행한다. 형태는 이렇다.
 
 ```bash
-lerobot-teleoperate \
-  --robot.type=so101_follower --robot.port=/dev/duplo_follower --robot.id=duplo_follower \
+uv run lerobot-teleoperate \
+  --robot.type=so101_follower --robot.port=/dev/follower_right --robot.id=follower_right \
   --robot.position_p_coefficient=24 \
-  --teleop.type=so101_leader --teleop.port=/dev/duplo_leader --teleop.id=duplo_leader
+  --teleop.type=so101_leader --teleop.port=/dev/leader_right --teleop.id=leader_right
 ```
 
-포트나 id를 바꿨다면 [tools/armconfig.py](tools/armconfig.py) 한 파일만 고치면 모든 툴에 반영된다.
+베이스라인 쌍을 바꾸려면 [tools/armconfig.py](tools/armconfig.py)의 `BASELINE_LEADER` / `BASELINE_FOLLOWER`(또는 환경변수 `DUPLO_LEADER=leader_left` 식)만 고치면 모든 툴에 반영된다.
 
 카메라까지 붙이려면 `--robot.cameras='{"top": {"type": "opencv", "index_or_path": "/dev/duplo_cam_top", "width": 640, "height": 480, "fps": 30}}'`를 더한다. 카메라를 붙이면 루프가 카메라 fps(30Hz)에 묶인다. 연습만 할 때는 카메라를 빼면 50Hz 이상으로 돈다.
 
@@ -130,17 +146,17 @@ lerobot-teleoperate \
 
 ## 0.4.0에서 바뀐 것 (맥에서 하던 것과 다른 점)
 
-| 항목 | 맥 / 0.4.0 | 데스크톱 / 0.6.1 |
-|---|---|---|
-| Python | 3.10 | **3.12 이상** |
-| 모듈 경로 | `lerobot.robots.so100_follower` | `lerobot.robots.so_follower` (클래스는 `SO101Follower` 별칭 유지) |
-| 캘리브레이션 폴더 | `robots/so100_follower/` | `robots/so_follower/`, `teleoperators/so_leader/` |
-| 캘리브레이션 규약 | 구 규약 | 0.5.0에서 변경 → **파일 재사용 불가** |
-| `use_degrees` | 기본 `False` (-100..100) | **기본 `True` (도 단위)** |
-| P 게인 | 코드 패치 필요 | 설정 필드 `position_p_coefficient` (기본 16, 우리는 24) |
-| 로봇 타입 이름 | `so101_follower` | 동일 |
-| 종료 시 토크 해제 | 취약 | **여전히 취약 → 패치 적용됨** |
-| 양팔 타입 | `bi_so100_follower` | `bi_so_follower` (Stage 8까지는 안 씀) |
+| 항목              | 맥 / 0.4.0                      | 데스크톱 / 0.6.1                                                  |
+| ----------------- | ------------------------------- | ----------------------------------------------------------------- |
+| Python            | 3.10                            | **3.12 이상**                                                     |
+| 모듈 경로         | `lerobot.robots.so100_follower` | `lerobot.robots.so_follower` (클래스는 `SO101Follower` 별칭 유지) |
+| 캘리브레이션 폴더 | `robots/so100_follower/`        | `robots/so_follower/`, `teleoperators/so_leader/`                 |
+| 캘리브레이션 규약 | 구 규약                         | 0.5.0에서 변경 → **파일 재사용 불가**                             |
+| `use_degrees`     | 기본 `False` (-100..100)        | **기본 `True` (도 단위)**                                         |
+| P 게인            | 코드 패치 필요                  | 설정 필드 `position_p_coefficient` (기본 16, 우리는 24)           |
+| 로봇 타입 이름    | `so101_follower`                | 동일                                                              |
+| 종료 시 토크 해제 | 취약                            | **여전히 취약 → 패치 적용됨**                                     |
+| 양팔 타입         | `bi_so100_follower`             | `bi_so_follower` (Stage 8까지는 안 씀)                            |
 
 **`use_degrees`는 Stage 0에서 정하고 Stage 9까지 바꾸지 않는다.** 관측과 액션의 단위가 달라지므로, 중간에 바꾸면 그 전에 모은 데이터셋이 무효가 된다. 기본값 `True`를 그대로 쓰기를 권한다.
 
