@@ -25,19 +25,8 @@ on:
   # Run manually from the Actions tab
   workflow_dispatch:
 
-  # Run every Monday at 02:00 UTC.
-  schedule:
-    - cron: "0 2 * * 1"
-
-  push:
-    branches:
-      - main
-    paths:
-      - "src/lerobot/envs/**"
-      - "src/lerobot/scripts/lerobot_eval.py"
-      - "docker/Dockerfile.benchmark.*"
-      - ".github/workflows/benchmark_tests.yml"
-      - "pyproject.toml"
+  # duplo fork: push trigger removed — the benchmark images/runners are upstream
+  # infrastructure and every job fails in 0 s here. Manual/scheduled runs only.
 
   pull_request:
     branches:

@@ -66,7 +66,7 @@ class _Handler(BaseHTTPRequestHandler):
 def _camera_config(name: str) -> OpenCVCameraConfig:
     c = cfg.CAMERAS[name]
     return OpenCVCameraConfig(
-        index_or_path=str(c["index_or_path"]),
+        index_or_path=Path(str(c["index_or_path"])),
         width=int(c["width"]),
         height=int(c["height"]),
         fps=int(c["fps"]),
