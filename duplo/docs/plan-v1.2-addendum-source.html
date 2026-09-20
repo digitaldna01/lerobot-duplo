@@ -1,0 +1,207 @@
+<meta charset="utf-8">
+<title>DUPLO Robot Project Plan v1.2 Addendum</title>
+<style>
+  @page { size: letter; margin: 22mm 20mm 18mm; }
+  :root {
+    --navy: #22314F;
+    --rule: #C9D1DE;
+    --ink: #14171C;
+    --muted: #4A5568;
+    --box-blue: #E9EFF8;
+    --box-blue-line: #B9CCE6;
+    --box-warn: #FBF3DF;
+    --box-warn-line: #E2C98A;
+    --box-green: #E6F2EA;
+    --box-green-line: #A8CDB5;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--serif); color: var(--ink); font-size: 10.5pt; line-height: 1.5; }
+  h1 { font-family: var(--serif); font-size: 26pt; font-weight: normal; letter-spacing: .5px; text-align: center; margin: 0 0 6pt; color: var(--navy); }
+  .sub { text-align: center; font-size: 12pt; color: var(--ink); margin: 0 auto 4pt; max-width: 34em; line-height: 1.35; }
+  .ver { text-align: center; font-size: 9.5pt; color: var(--muted); margin: 0 0 16pt; }
+  h2 { font-family: var(--serif); font-size: 13.5pt; font-weight: normal; color: var(--navy); margin: 20pt 0 6pt; letter-spacing: .2px; }
+  h3 { font-family: var(--serif); font-size: 11pt; font-weight: bold; margin: 12pt 0 4pt; }
+  p { margin: 6pt 0; }
+  .lead { margin: 6pt 0 10pt; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--sans); font-size: 8.6pt; line-height: 1.38; margin: 8pt 0 10pt; page-break-inside: avoid; }
+  th { background: var(--navy); color: #fff; text-align: left; font-weight: 600; padding: 5pt 7pt; border: 0; }
+  td { padding: 5pt 7pt; border-bottom: .5pt solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: .5pt solid var(--rule); }
+  td.c { text-align: center; white-space: nowrap; }
+  .box { padding: 8pt 11pt; margin: 10pt 0; font-size: 9.6pt; page-break-inside: avoid; }
+  .blue { background: var(--box-blue); border-left: 3pt solid var(--box-blue-line); }
+  .warn { background: var(--box-warn); border-left: 3pt solid var(--box-warn-line); }
+  .green { background: var(--box-green); border-left: 3pt solid var(--box-green-line); }
+  .box b { font-family: var(--sans); font-size: 9pt; }
+  ol, ul { margin: 6pt 0; padding-left: 18pt; }
+  li { margin: 3pt 0; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 9pt; background: #F1F3F6; padding: 0 2pt; }
+  h2, h3 { page-break-after: avoid; }
+  table.flow { page-break-inside: auto; }
+  table.flow tr { page-break-inside: avoid; }
+  table.flow thead { display: table-header-group; }
+  ol, ul { page-break-inside: avoid; }
+  .note { font-size: 9.3pt; color: var(--muted); font-style: italic; }
+  .kicker { font-family: var(--sans); font-size: 8.2pt; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+</style>
+
+<h1>DUPLO ROBOT PROJECT PLAN</h1>
+<p class="sub">Version 1.2 addendum: closing the sensing gap before it costs a dataset cycle, and making three gates measurable</p>
+<p class="ver">Version 1.2 | 20 September 2026 | Addendum pages B follow the v1.1 addendum (A1–A4) and precede the unchanged v1.0 body</p>
+
+<div class="box blue">
+  <b>Why this addendum exists</b> &nbsp;v1.1 reconciled the feasibility review with the execution plan and added the physical-limit numbers. Re-reading the combined document against those numbers exposes one structural risk and four underspecified gates. The risk is that Stages 1–4 can pass their written gates while still failing for a reason the plan defers to Stage 5. The gates are underspecified in the sense that two different people running them would get different numbers. Nothing here changes the architecture, the stage order, or the success levels. v1.0 remains the governing body; v1.1 remains in force except where the change log below overrides it.
+</div>
+
+<h2>Change log (v1.1 &rarr; v1.2)</h2>
+<table class="flow">
+  <thead><tr><th style="width:7%">#</th><th style="width:22%">Affects</th><th style="width:46%">Change</th><th style="width:25%">Origin</th></tr></thead>
+  <tr><td>C9</td><td>Stage 1, Stage 5, §8 purchase gates</td><td>Wrist camera is bought and <i>recorded</i> from Stage 1; the fixed-only vs fixed+wrist comparison moves from a hardware decision to a training-time ablation on one dataset.</td><td>Structural risk: Stage 4 failure mode is invisible to the Stage 1–2 gates</td></tr>
+  <tr><td>C10</td><td>Stage 1 and Stage 2 gate protocol</td><td>Teleoperated gate trials are run with the operator viewing only the recorded camera streams, not the workspace directly.</td><td>Makes 95/100 predictive of autonomous success</td></tr>
+  <tr><td>C11</td><td>Stage 2 method order</td><td>First measurement is the DUPLO self-centering capture range; the XY search sweep is parameterized from that result instead of guessed.</td><td>C7 tolerance table; backlash makes blind search unrepeatable</td></tr>
+  <tr><td>C12</td><td>Stage 2, §7 failure taxonomy</td><td>The press is defined quantitatively (overshoot depth, hold time, current logging). Arm-joint overload protection documented alongside the gripper's. New failure code B (brick slip in gripper).</td><td>Position-control force generation was undefined; measured servo registers</td></tr>
+  <tr><td>C13</td><td>§3 acceptance, Stage 4 gate</td><td>Minimum viable success is defined on bounded-retry completion (&ge;90/100 with &le;2 retries); first-attempt success becomes a reported secondary metric.</td><td>BrickCraft reference ceiling on far better hardware</td></tr>
+  <tr><td>C14</td><td>Stage 3 outputs</td><td>Per-episode failure codes and metadata live in a sidecar CSV keyed by episode index; LeRobot dataset v3 has no free-form per-episode field.</td><td>Implementation detail that blocks §7 reporting if found late</td></tr>
+  <tr><td>C15</td><td>Stage 0, §13 Action 1</td><td>Linux device naming added to the inventory: stable camera and serial paths via udev rules before any recording.</td><td>Platform change to the desktop</td></tr>
+  <tr><td>C16</td><td>§11 weekly checklist</td><td>Servo thermal rest cadence added to long collection sessions.</td><td>Observed 43–46 °C gripper temperatures; one wrist-motor failure</td></tr>
+  <tr><td>C17</td><td>Stage 6, §9 schedule</td><td>Dataset C is budgeted as two collection rounds rather than one.</td><td>Community generalization data (50 eps &rarr; 10% out-of-distribution; 150 &rarr; 75%)</td></tr>
+</table>
+
+<h2>C9. The wrist camera moves to Stage 1 as a recorded stream</h2>
+
+<p class="lead">v1.1 keeps the wrist camera behind a Stage 5 purchase gate: buy it only when "alignment/occlusion is a dominant measured failure and a fixed-view baseline exists." The principle is right. Its scheduling is what creates risk.</p>
+
+<h3>The failure path this prevents</h3>
+<p>The C7 table gives SO-101 an end-effector error of 4–9 mm against a DUPLO tolerance of roughly 1–2 mm. Something has to close that gap on every single insertion. In Stages 1 and 2 the thing closing it is the human operator's eyes. In Stage 4 it must be the policy's cameras. A single fixed overhead or oblique camera is occluded by the forearm, the gripper, and the brick itself at exactly the moment alignment matters, which is the last 20 mm of descent. So this sequence is entirely consistent with the plan as written:</p>
+<ol>
+  <li>Stage 1 passes at 95/100 &mdash; the human sees the contact point directly.</li>
+  <li>Stage 2 passes at &ge;90% across cells &mdash; still human-guided.</li>
+  <li>Stage 3 collects 50–150 episodes with one fixed camera.</li>
+  <li>Stage 4 trains ACT and lands well below target, with failures concentrated in alignment and insertion.</li>
+  <li>Stage 5 diagnoses occlusion, buys the camera, and <b>re-collects every dataset</b>, because a policy cannot be trained on an observation stream that was never recorded.</li>
+</ol>
+<p>The cost of that path is not the $60 camera. It is one full collection-train-evaluate cycle, which the plan's own durations put at three to five weeks, plus the ambiguity of comparing a new policy against an old dataset.</p>
+
+<h3>The change</h3>
+<table>
+  <tr><th style="width:26%">Item</th><th>v1.1</th><th>v1.2</th></tr>
+  <tr><td>Purchase timing</td><td>Stage 5, gated on measured failure</td><td>Stage 1, with the fixed camera</td></tr>
+  <tr><td>Use in Stages 1–4</td><td>Not present</td><td>Recorded into every episode; <b>not used for training</b> in the Stage 4 baseline</td></tr>
+  <tr><td>Stage 5 experiment</td><td>Collect a second dataset with the wrist view, compare</td><td>Train two policies on the <b>same</b> dataset, one with the wrist stream masked out, compare</td></tr>
+  <tr><td>Incremental cost</td><td>~$60–65 at Stage 5</td><td>~$60–65 at Stage 1</td></tr>
+  <tr><td>Cost if the wrist view turns out to be unnecessary</td><td>$0</td><td>$60 and a little disk space; the ablation then publishes a clean negative result</td></tr>
+</table>
+
+<div class="box blue">
+  <b>Why this does not violate the design rule</b> &nbsp;The rule in §1 is "buy or add complexity only after a measured failure mode shows that the existing setup is the bottleneck." What it protects against is <i>adopting</i> unjustified complexity. Recording a stream is not adopting it. The Stage 4 baseline is still fixed-camera-only, the Stage 5 comparison is still evidence-driven, and the decision to keep the wrist view still requires a measured improvement. The only thing that changes is that the evidence becomes available without paying for a second collection cycle. Apply the same reasoning to any future sensor whose absence would invalidate an existing dataset; it does not extend to sensors that can be added later without re-collection.
+</div>
+
+<p>Practical notes. The recommended part remains the global-shutter OV9782 (1280&times;800, up to 100 fps, ~$60) with a printed SO-101 mount; record it at the same resolution and frame rate as the fixed camera so the two streams stay synchronized. Both cameras must be present and in the same physical position from the first Stage 1 trial, because Stage 1 and 2 recordings become the reference for "what the workspace looked like." If the mount is not ready, the fixed camera's frame rate still sets the recording rate; do not mix 30 fps and 60 fps streams across a dataset.</p>
+
+<h2>C10. Gate trials are run on the policy's observations</h2>
+
+<p class="lead">A gate is only useful if passing it predicts something. The 95/100 teleoperation gate is meant to prove that the mechanics and workspace are adequate before any machine-learning effort is spent. As written, it proves that <i>a human with direct sight of the workspace</i> can insert a brick, which is a weaker claim than intended.</p>
+
+<table>
+  <tr><th style="width:30%">Rule</th><th>Detail</th></tr>
+  <tr><td>Operator view</td><td>During Stage 1 and Stage 2 gate trials, the operator watches the live camera feeds on a monitor and does not look directly at the arm, the brick, or the baseplate.</td></tr>
+  <tr><td>Feeds shown</td><td>Exactly the streams being recorded and nothing else: the fixed camera and, once mounted, the wrist camera. No extra angles, no mirrors.</td></tr>
+  <tr><td>Practice is exempt</td><td>Rehearsal and tuning may be done with direct sight. Only the declared 100-trial gate runs are camera-only, and this is recorded in the trial log.</td></tr>
+  <tr><td>Interpretation</td><td>Camera-only teleoperation at &ge;95/100 means the recorded observations contain enough information to place the brick. Failing it while direct-sight teleoperation succeeds is itself the Stage 5 diagnosis, arriving four stages early and for free.</td></tr>
+</table>
+
+<p>This follows the LeRobot documentation's own guidance for judging whether a demonstration setup is learnable: you should be able to do the task yourself looking only at the camera images. It also gives C9 an early read. If camera-only trials fail on the fixed view and succeed once the wrist view is on the monitor, the sensing question is answered in Stage 1 rather than Stage 5.</p>
+
+<div class="box green">
+  <b>Stage 1 exit gate, restated</b> &nbsp;Teleoperated complete insertion succeeds in at least 95 of 100 trials <i>with the operator viewing only the recorded camera streams</i>. If direct-sight trials pass and camera-only trials do not, remain in Stage 1 and fix the observation setup &mdash; camera placement, lighting, or the wrist view &mdash; before proceeding.
+</div>
+
+<h2>C11. Stage 2 begins by measuring the capture range</h2>
+
+<p class="lead">v1.1's Stage 2 sweeps "descent speed, press depth/time, and XY search amplitude." Sweeping XY search amplitude first assumes the arm can execute a repeatable small search, but with 0.87&deg; of measured joint backlash a commanded 1 mm lateral move is not reliably a 1 mm motion. The mechanism the routine actually depends on is the chamfer on DUPLO studs and tubes, which pulls a near-miss into alignment during the press. That property has a number, and it is the number that determines everything downstream.</p>
+
+<h3>Capture-range test (run before any sweep)</h3>
+<ol>
+  <li>Seat a 2&times;2 brick by hand at a known target cell and record the seated pose as the reference.</li>
+  <li>Command the arm to release-and-press at deliberate lateral offsets of 0, 1, 2, 3 and 4 mm, in each of +X, &minus;X, +Y and &minus;Y. Ten trials per offset per direction.</li>
+  <li>Score each trial as seated or not seated by the Stage 7 occupancy criterion, and log <code>Present_Current</code> through the press.</li>
+  <li>Report the capture radius <i>r</i><sub>c</sub>: the largest offset at which at least 9 of 10 trials seat, per direction. Expect asymmetry; use the smallest direction as the binding value.</li>
+</ol>
+
+<table>
+  <tr><th style="width:22%">Measured <i>r</i><sub>c</sub></th><th>What it means</th><th>Consequence</th></tr>
+  <tr><td class="c">&ge; 3 mm</td><td>Mechanics absorb most of the arm's error</td><td>Fixed-camera policy is plausible; XY search amplitude set to <i>r</i><sub>c</sub>/2; wrist view likely an improvement, not a requirement</td></tr>
+  <tr><td class="c">1.5–3 mm</td><td>Gap is real but narrow</td><td>Wrist view expected to be decisive at Stage 5; compliant fingers enter the purchase conversation</td></tr>
+  <tr><td class="c">&lt; 1.5 mm</td><td>DUPLO is behaving closer to System-brick tolerance</td><td>Stop and fix mechanics: fixture rigidity, gripper centering, TPU fingers. Do not proceed to Stage 3</td></tr>
+</table>
+
+<p>The sweep of descent speed, press depth and hold time then runs with the XY amplitude fixed by this result, which removes one dimension from the test matrix and gives the §8 purchase gates for the wrist camera and TPU fingers an explicit numeric trigger instead of a judgment call.</p>
+
+<h2>C12. The press, defined</h2>
+
+<p class="lead">v1.1 states the principle correctly &mdash; "pressing is done with arm motion and never held against the gripper's overload timer" &mdash; but leaves the routine unspecified. Under LeRobot's position control the arm has no force command; force appears only as the torque produced by a commanded position the joint cannot reach. The press is therefore a deliberate, bounded overshoot, and it needs numbers.</p>
+
+<table>
+  <tr><th style="width:26%">Parameter</th><th style="width:30%">Definition</th><th>Starting value (swept in Stage 2)</th></tr>
+  <tr><td>Press target</td><td>Commanded end-effector Z below the seated surface</td><td>3–5 mm below seated Z</td></tr>
+  <tr><td>Hold time</td><td>Duration the overshoot target is commanded</td><td>&le; 1.0 s, hard cap 1.5 s</td></tr>
+  <tr><td>Approach speed</td><td>Descent rate in the final 20 mm</td><td>10–20 mm/s, reduced to first-contact detection</td></tr>
+  <tr><td>Force proxy</td><td>Per-joint <code>Present_Current</code> logged at control rate through the press</td><td>Record always; threshold set empirically</td></tr>
+  <tr><td>Abort condition</td><td>Current proxy above the Stage 2 envelope, or hold time exceeded</td><td>Retreat 10 mm, re-observe, count as failure code I</td></tr>
+</table>
+
+<h3>Overload protection is not only a gripper concern</h3>
+<p>Register values read from the follower arm on 12 September make the limits explicit. Every joint carries the protection; only the thresholds differ.</p>
+
+<table>
+  <tr><th style="width:34%">Register</th><th style="width:22%">Arm joints 1–5</th><th style="width:22%">Gripper</th><th>Meaning</th></tr>
+  <tr><td>Overload_Torque</td><td class="c">80</td><td class="c">25</td><td>Percentage of torque above which the overload timer runs</td></tr>
+  <tr><td>Protection_Time</td><td class="c">200</td><td class="c">200</td><td>2.0 s at 10 ms per count, then output is cut to the protected level</td></tr>
+  <tr><td>Max_Torque_Limit</td><td class="c">1000</td><td class="c">500</td><td>LeRobot caps the gripper at 50%; arm joints run at full</td></tr>
+  <tr><td>Protection_Current</td><td class="c">310</td><td class="c">250</td><td>Current ceiling</td></tr>
+</table>
+
+<p>A press that stalls a shoulder or elbow above 80% torque for two seconds will trip the same protection the gripper trips at 25%. Once tripped, the motor answers every subsequent packet with an error flag until it is cleared. The 12 September wrist-motor incident followed exactly this pattern: a joint held against a hard stop, reached 51 °C, and afterwards drove away from its commanded position until the arm was power-cycled. The &le; 1 s hold cap is what keeps the press on the safe side of that timer with margin.</p>
+
+<h3>New failure code</h3>
+<table>
+  <tr><th style="width:10%">Code</th><th style="width:34%">Failure</th><th>Typical response</th></tr>
+  <tr><td class="c">B</td><td>Brick slips or rotates within the gripper during the press, so the brick moves while the end-effector does not</td><td>Retreat, regrasp, re-observe. Recurrence is the trigger for TPU fingers under §8, distinct from code G (grasp never established) and code I (insertion incomplete with a stable grasp)</td></tr>
+</table>
+
+<p>Code B is separated because it points at a different purchase than G or I. Diagnose it from the pairing of a steady end-effector trajectory with a displaced brick in the verification image.</p>
+
+<h2>C13. Minimum viable success is a bounded-retry figure</h2>
+
+<p class="lead">The v1.0 acceptance criterion for minimum viable success is "&ge;90 successful complete trials out of 100." The plan also specifies, correctly, that retry-assisted and first-attempt success are reported separately. v1.2 states which of the two the gate is measured on.</p>
+
+<table>
+  <tr><th style="width:30%">Metric</th><th style="width:24%">Role</th><th>Definition</th></tr>
+  <tr><td>Bounded-retry success</td><td><b>Gate metric</b></td><td>&ge;90 of 100 trials reach a verified seated state within a retry budget of 2 attempts, with no safety stop and no human contact</td></tr>
+  <tr><td>First-attempt success</td><td>Reported secondary</td><td>Fraction seated on the first attempt, with its Wilson interval. Tracked across stages as the honest measure of policy quality</td></tr>
+  <tr><td>Retry yield</td><td>Reported secondary</td><td>Fraction of first-attempt failures that a retry converts, which is the Stage 7 recovery argument in miniature</td></tr>
+</table>
+
+<p>The justification is the reference ceiling the plan already cites. BrickCraft reports 86% single-step success on DUPLO using a Kinova Gen3 with two RealSense cameras and 692 demonstrations. Holding a $150 arm with a fraction of that data to a higher first-attempt bar than the best published result on far better hardware would stall Stage 4 indefinitely, and it would do so at the exact point where the plan's own architecture says closed-loop retry is the answer. Bounded-retry success is also the figure that matters for the Strong level, since a multi-brick build is executed through the Stage 7 verify-and-retry loop rather than as a sequence of one-shot attempts.</p>
+
+<div class="box warn">
+  <b>What this does not relax</b> &nbsp;The retry budget is 2, and it is bounded, logged, and reported. Trials that need a third attempt are failures. Human contact of any kind voids the trial. The Strong-level criterion of &ge;3/5 complete builds on each of five held-out structures is unchanged, and the §3 measurement principle still applies: report per-step and complete-assembly success side by side, because 0.9<sup>10</sup> &asymp; 34.9%.
+</div>
+
+<h2>C14–C17. Implementation items</h2>
+
+<h3>C14. Failure codes need a sidecar file</h3>
+<p>The §7 taxonomy assigns a code to every trial and §3 requires that all failures be categorized. LeRobot dataset v3 stores per-frame features and per-episode task strings; there is no free-form per-episode metadata field for a code, an operator note, or a reject reason. Decide the storage before Stage 3 rather than after: keep <code>episodes_meta.csv</code> alongside the dataset, keyed by episode index, with columns for seed, brick color, pickup cell, target cell, outcome, failure code, retry count, operator note, and accept/reject with reason. The Stage 3 rejection log and the Stage 12 evidence package both read from this file. Version it in Git with the dataset card.</p>
+
+<h3>C15. Stable device paths on the desktop</h3>
+<p>The move from macOS to the RTX 3080 desktop changes how devices are named. On Linux, cameras appear as <code>/dev/video*</code> and enumeration order changes across reboots and replugs, and two identical webcams are indistinguishable by index. Before the first recording, create udev rules binding each camera and each servo bus to a stable symlink by serial or USB port path, and record the mapping in the Stage 0 device map. The Stage 0 exit gate &mdash; a new session reaching stable teleoperation in under 15 minutes from the written checklist &mdash; is not satisfiable without this.</p>
+
+<h3>C16. Thermal rest in long sessions</h3>
+<p>Add to the §11 weekly checklist: during collection sessions, pause for five minutes every 50 episodes, and check servo temperatures before resuming. The STS3215 case reaches 48 °C after ten minutes at 15 kg&middot;cm and its thermal cutoff is near 71 °C; gripper temperatures of 43–46 °C were observed during ordinary bimanual teleoperation on 12 September, and one wrist motor failed after a prolonged stall. Dataset C, at 150–300 episodes, is long enough for this to matter.</p>
+
+<h3>C17. Dataset C is two rounds</h3>
+<p>Stage 6 requires &ge;80/100 on held-out positions, which is where low-cost-arm projects most often stall: community reports on SO-101 put 50 episodes at roughly 60% in-distribution and 10% out-of-distribution, and 150 episodes at 90% and 75%. The plan's 150–300 episode range for Dataset C is right, but the schedule should assume the first round reveals which factor &mdash; cell, color, orientation &mdash; dominates the held-out gap, and that a second targeted round follows. Budget Stage 6 as two collection rounds with an evaluation between them rather than one large round.</p>
+
+<p class="note">Everything not listed in the change log is unchanged. The v1.1 addendum (A1–A4) and the v1.0 body follow.</p>

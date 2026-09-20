@@ -1,0 +1,312 @@
+<title>Brick Builder 로드맵</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&family=Noto+Serif+KR:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+  :root {
+    --bg: #F5F6F4;
+    --surface: #FFFFFF;
+    --surface-2: #EDF0F2;
+    --ink: #1F2933;
+    --ink-2: #5B6470;
+    --line: #D8DDE3;
+    --accent: #0057A8;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #E3EDF8;
+    --brick: #F2CD37;
+    --ok: #2E7D4F;   --ok-bg: #E4F3EA;
+    --warn: #B7791F; --warn-bg: #FBF1DC;
+    --bad: #B3261E;  --bad-bg: #F9E3E1;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Gothic A1", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    --serif: "Noto Serif KR", "Apple Myungjo", "Nanum Myeongjo", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14181D; --surface: #1B2127; --surface-2: #232A32; --ink: #E6E9ED; --ink-2: #98A2AE;
+      --line: #313A44; --accent: #4D9EF0; --accent-ink: #0B1420; --accent-soft: #1A2B40; --brick: #F2CD37;
+      --ok: #6CCB8E; --ok-bg: #16311F; --warn: #E2B85A; --warn-bg: #3A2C10; --bad: #F08A80; --bad-bg: #3E1A17;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14181D; --surface: #1B2127; --surface-2: #232A32; --ink: #E6E9ED; --ink-2: #98A2AE;
+    --line: #313A44; --accent: #4D9EF0; --accent-ink: #0B1420; --accent-soft: #1A2B40; --brick: #F2CD37;
+    --ok: #6CCB8E; --ok-bg: #16311F; --warn: #E2B85A; --warn-bg: #3A2C10; --bad: #F08A80; --bad-bg: #3E1A17;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--serif); font-size: 16px; line-height: 1.75; padding-inline: 20px; padding-block: 40px 80px; }
+  .page { max-width: 780px; margin-inline: auto; }
+  h1, h2, h3 { font-family: var(--sans); text-wrap: balance; line-height: 1.25; margin: 0; }
+  h1 { font-size: clamp(30px, 5vw, 42px); font-weight: 800; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; font-weight: 800; margin-top: 56px; padding-top: 14px; border-top: 3px solid var(--ink); }
+  h3 { font-size: 17px; font-weight: 700; margin-top: 28px; }
+  p { margin: 12px 0; max-width: 68ch; }
+  ul, ol { padding-left: 22px; margin: 10px 0; max-width: 68ch; }
+  li { margin: 6px 0; }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  strong { font-weight: 600; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 14px; }
+  .lede { font-size: 18px; color: var(--ink-2); margin-top: 14px; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; background: var(--surface-2); color: var(--ink-2); vertical-align: middle; }
+  /* verdict cards */
+  .verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 32px; }
+  .verdict { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .verdict .what { font-family: var(--sans); font-weight: 700; font-size: 15px; }
+  .verdict .pill { align-self: flex-start; font-family: var(--sans); font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); } .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .verdict .why { font-size: 14px; color: var(--ink-2); line-height: 1.6; margin: 0; }
+  /* tables */
+  .tablewrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--sans); font-weight: 700; font-size: 13px; background: var(--surface-2); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* ladder figure */
+  figure { margin: 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 14px 8px; }
+  figure svg { width: 100%; height: auto; display: block; max-width: 100%; }
+  figcaption { font-size: 13px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+  .lad-axis { stroke: var(--ink-2); stroke-width: 1; }
+  .lad-tick { font-family: var(--mono); font-size: 11px; fill: var(--ink-2); }
+  .lad-label { font-family: var(--sans); font-size: 12px; font-weight: 700; fill: var(--ink); }
+  .lad-sub { font-family: var(--mono); font-size: 10.5px; fill: var(--ink-2); }
+  .lad-lego { fill: var(--accent); } .lad-duplo { fill: var(--ok); } .lad-arm { fill: var(--bad); }
+  .lad-grid { stroke: var(--line); stroke-width: 1; }
+  /* roadmap steps */
+  .steps { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; counter-reset: step; }
+  .step { display: grid; grid-template-columns: 64px 1fr; gap: 0 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  .step .no { font-family: var(--sans); font-weight: 800; font-size: 34px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .step .when { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); margin-top: 6px; }
+  .step h3 { margin-top: 0; }
+  .step p, .step ul { margin: 8px 0; font-size: 15px; }
+  .step .crit { font-family: var(--sans); font-size: 13.5px; font-weight: 700; padding: 8px 10px; border-left: 3px solid var(--brick); background: var(--surface-2); margin-top: 10px; }
+  .gate { border-color: var(--warn); background: var(--warn-bg); }
+  .gate .no { color: var(--warn); }
+  /* parts callout, like a manual's parts box */
+  .parts { border: 2px solid var(--ink); border-radius: 6px; padding: 14px 18px 16px; background: var(--surface); margin-top: 18px; }
+  .parts .head { font-family: var(--sans); font-weight: 800; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .parts .head .sq { width: 14px; height: 14px; background: var(--brick); border-radius: 2px; display: inline-block; }
+  .parts ul { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; max-width: none; }
+  .parts li { font-size: 14px; display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dotted var(--line); padding-bottom: 4px; }
+  .parts li .q { font-family: var(--mono); color: var(--ink-2); white-space: nowrap; }
+  .risks li { margin: 8px 0; }
+  .sources { font-size: 13px; color: var(--ink-2); columns: 2; column-gap: 24px; max-width: none; padding-left: 18px; }
+  .sources li { break-inside: avoid; margin: 3px 0; }
+  .foot { margin-top: 48px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (max-width: 640px) {
+    .verdicts { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 44px 1fr; } .step .no { font-size: 26px; }
+    .parts ul { grid-template-columns: 1fr; }
+    .sources { columns: 1; }
+  }
+  @media (prefers-reduced-motion: no-preference) { a { transition: color .15s; } }
+</style>
+
+<div class="page">
+  <div class="eyebrow">프로젝트 타당성 검토 · 2026-09-12 · SO-101 양팔 · lerobot 0.4.0</div>
+  <h1>레고 설명서를 읽고 조립하는 로봇</h1>
+  <p class="lede">지금 가진 장비로 어디까지 갈 수 있는지, 무엇을 먼저 바꿔야 하는지, 다음 넉 달을 어떤 순서로 쓸지. 2022~2026년 논문과 lerobot 커뮤니티 결과를 근거로 판정한다.</p>
+
+  <div class="verdicts">
+    <div class="verdict">
+      <span class="pill warn">조건부 가능</span>
+      <div class="what">① 설명서 스캔 → 조립 계획</div>
+      <p class="why">최신 멀티모달 모델의 원시 성능은 단계별 <span class="num">&lt;15%</span>. 브릭 라이브러리·스터드 격자 제약·사람의 확인을 붙이면 실용 수준. 첫 버전은 디지털 설명서(LDraw)로 시작.</p>
+    </div>
+    <div class="verdict">
+      <span class="pill bad">현 장비로 불가</span>
+      <div class="what">② 정품 LEGO 브릭 압입 (8 mm)</div>
+      <p class="why">정렬 허용오차 <span class="num">0.4 mm</span>(카메라 보조 <span class="num">2 mm</span>) 대 SO-101 끝단 오차 <span class="num">4~9 mm</span>. 압입력도 한계 근처. 취미용 팔로 성공한 공개 사례 없음.</p>
+    </div>
+    <div class="verdict">
+      <span class="pill ok">가능, 4~8개월</span>
+      <div class="what">③ DUPLO 조립 (16 mm)</div>
+      <p class="why">허용오차 <span class="num">1~2 mm</span>, 낮은 힘. 손목 카메라·고정 베이스판·전용 그리퍼가 전제. 산업용 팔은 <span class="num">70~90%</span>. 취미용 팔로는 아직 아무도 못 해봤으니 성공하면 그 자체가 결과.</p>
+    </div>
+  </div>
+
+  <h2>1. 지금 가진 것</h2>
+  <div class="tablewrap"><table>
+    <tr><th>항목</th><th>상태</th><th>이 프로젝트에서의 의미</th></tr>
+    <tr><td>SO-101 팔 4개 (리더 2, 팔로워 2)</td><td>캘리브레이션·양팔 텔레옵 동작 확인. 좌우 배정과 포트는 README 참고</td><td>데이터 수집은 지금 바로 가능. 정밀도와 힘은 아래 한계표 참고</td></tr>
+    <tr><td>카메라</td><td>로지텍 C270 1대, 모든 해상도 <span class="num">30 fps</span> 상한</td><td>탑뷰로는 충분. 삽입 작업에 필수인 <strong>손목 카메라가 없음</strong></td></tr>
+    <tr><td>컴퓨터</td><td>MacBook M3 Pro, 19 GB, MPS</td><td>ACT 추론 가능(<span class="num">43 ms</span>). 학습은 느리고(ACT <span class="num">6~14 h</span>, NaN 이슈 보고) VLA 파인튜닝은 불가 → 클라우드 GPU</td></tr>
+    <tr><td>lerobot v0.4.0</td><td>정책: ACT, Diffusion, VQ-BeT, TDMPC, SmolVLA, π0, π0.5, GR00T, SAC(HIL-SERL). SO-101 IK 포함</td><td>첫 루프는 이 버전으로 완주. 최신 v0.6.1(2026-08)은 Python ≥3.12, 캘리브레이션 규약 변경(0.5.0) 있음</td></tr>
+    <tr><td>알려진 결함</td><td>왼쪽 리더 전원 순단, 그리퍼 과부하 보호(2초), USB 허브 패킷 유실</td><td>100회 넘는 에피소드 수집 전에 전원선·허브 정리 필요</td></tr>
+  </table></div>
+
+  <h2>2. 물리적 한계: 숫자로 보면</h2>
+  <p>레고 조립은 "집어서 놓기"가 아니라 "정렬해서 누르기"다. 성패는 두 숫자, 정렬 허용오차와 압입력에서 갈린다. 아래 값의 출처 등급: <span class="tag">측정</span> 제3자 측정, <span class="tag">추정</span> 측정값에서 계산, <span class="tag">주장</span> 업체나 2차 자료.</p>
+  <div class="tablewrap"><table>
+    <tr><th>수치</th><th>LEGO System</th><th>DUPLO</th><th>SO-101</th></tr>
+    <tr><td>스터드 피치</td><td class="n">8 mm</td><td class="n">16 mm</td><td></td></tr>
+    <tr><td>정렬 허용오차</td><td class="n">0.4 mm 개루프 / 2.0 mm 핑거팁 카메라 <span class="tag">측정</span></td><td class="n">~1–2 mm <span class="tag">추정</span></td><td class="n">관절 백래시 0.87° <span class="tag">측정</span> → 끝단 4–9 mm <span class="tag">추정</span>; 반복정밀도 ±2–4 mm <span class="tag">주장</span></td></tr>
+    <tr><td>압입력</td><td class="n">2×2 5–15 N, 2×4 10–30 N <span class="tag">추정</span></td><td class="n">미공개, 더 낮음</td><td class="n">300 mm 리치에서 ~7.6 N 연속, ~12 N 순간 <span class="tag">추정</span></td></tr>
+    <tr><td>그리퍼</td><td colspan="2">스터드 도구 또는 컴플라이언트 핑거 필요 (CMU: 삽입 후 비틀기 툴)</td><td class="n">힘 미측정; lerobot이 토크 50%로 제한, 과부하 2 s 후 20%</td></tr>
+    <tr><td>참고 성공률</td><td class="n">CMU FANUC/Yaskawa + F/T 센서 + 전용 툴: 100%</td><td class="n">Kinova + Diffusion Policy 86% (BrickCraft); UR5 플래너 70–90%</td><td class="n">취미용 팔 스터드 압입 사례 없음. 커뮤니티 "lego" 데이터셋 160여 개는 전부 통에 넣기</td></tr>
+  </table></div>
+
+  <figure>
+    <svg viewBox="0 0 760 200" role="img" aria-label="밀리미터 로그 눈금 위의 정렬 허용오차와 팔 오차 비교">
+      <!-- grid -->
+      <line class="lad-grid" x1="60" y1="30" x2="60" y2="150"/><line class="lad-grid" x1="193" y1="30" x2="193" y2="150"/><line class="lad-grid" x1="338" y1="30" x2="338" y2="150"/><line class="lad-grid" x1="471" y1="30" x2="471" y2="150"/><line class="lad-grid" x1="616" y1="30" x2="616" y2="150"/><line class="lad-grid" x1="700" y1="30" x2="700" y2="150"/>
+      <!-- axis -->
+      <line class="lad-axis" x1="60" y1="150" x2="700" y2="150"/>
+      <text class="lad-tick" x="60" y="168" text-anchor="middle">0.1</text>
+      <text class="lad-tick" x="193" y="168" text-anchor="middle">0.3</text>
+      <text class="lad-tick" x="338" y="168" text-anchor="middle">1</text>
+      <text class="lad-tick" x="471" y="168" text-anchor="middle">3</text>
+      <text class="lad-tick" x="616" y="168" text-anchor="middle">10</text>
+      <text class="lad-tick" x="700" y="168" text-anchor="middle">20 mm</text>
+      <text class="lad-sub" x="380" y="190" text-anchor="middle">로그 눈금 · 값이 오른쪽일수록 큰 오차/느슨한 허용</text>
+      <!-- LEGO open loop 0.4 -->
+      <circle class="lad-lego" cx="227" cy="45" r="6"/>
+      <text class="lad-label" x="240" y="49">LEGO 허용오차 0.4 mm (개루프)</text>
+      <!-- LEGO with fingertip cam 2.0 -->
+      <circle class="lad-lego" cx="422" cy="75" r="6"/>
+      <text class="lad-label" x="435" y="79">LEGO 2.0 mm (핑거팁 카메라 서보잉)</text>
+      <!-- DUPLO 1-2 -->
+      <rect class="lad-duplo" x="338" y="99" width="84" height="12" rx="3"/>
+      <text class="lad-label" x="430" y="110">DUPLO 허용오차 1–2 mm (추정)</text>
+      <!-- SO-101 4-9 -->
+      <rect class="lad-arm" x="506" y="129" width="98" height="12" rx="3"/>
+      <text class="lad-label" x="498" y="140" text-anchor="end">SO-101 끝단 오차 4–9 mm (백래시 기준 추정)</text>
+    </svg>
+    <figcaption>같은 눈금에 올리면 결론이 보인다. SO-101의 개루프 오차는 정품 LEGO 허용오차의 10배 이상이고, DUPLO 허용오차와는 손목 카메라로 마지막 몇 mm를 보정하면 닿는 거리다.</figcaption>
+  </figure>
+
+  <h2>3. 기술 지형: 무엇이 통하고 있나</h2>
+  <h3>학습 기반 조작 (2025–2026)</h3>
+  <ul>
+    <li><strong>모방학습 기본기.</strong> ACT(52M)는 SO-101에서 에피소드 50개면 <span class="num">60–70%</span>, 150개면 <span class="num">90%</span>. SmolVLA(450M)는 같은 50개로 픽플레이스 <span class="num">90%</span>. 다중 과제 벤치마크(VLA-REPLICA, SO-101)에서는 π0.5가 <span class="num">54%</span>로 최고, ACT <span class="num">18%</span>. 한 가지 과제를 고정 환경에서 잘 하는 데는 ACT로 충분하고, 위치·물체 변화에 강해지려면 VLA가 낫다.</li>
+    <li><strong>레고 특화 결과.</strong> BrickCraft(2026-05): Kinova 팔 + 손목/탑 RealSense, DUPLO 2×2, 데모 692개, Diffusion Policy 단일 스텝 <span class="num">86%</span>, π0.5는 <span class="num">50% 미만</span>. WorkBenchMark(2026-06): DUPLO 24×24 베이스판, 구조화된 플래너 <span class="num">77.5%</span> 대 π0.5 파인튜닝 <span class="num">42.5%</span>. 교훈: <strong>플래너가 순서를 정하고 학습 정책은 한 스텝만 담당하는 하이브리드가 이긴다.</strong></li>
+    <li><strong>강화학습.</strong> HIL-SERL(lerobot 내장)은 삽입 과제에서 <span class="num">1–2.5 h</span> 만에 100%(Franka). SO-101 커뮤니티 보고는 좁은 작업공간 제한을 걸어야 <span class="num">40 min–2 h</span>. NVIDIA GPU가 필요. 압입 단계의 마무리 정밀도를 끌어올리는 용도로 적합.</li>
+    <li><strong>컴퓨트.</strong> 맥에서 수집·ACT 추론, 학습은 HF Jobs(a10g) 또는 Colab/임대 GPU. SmolVLA 추론은 M1에서 <span class="num">722 ms</span>라 30 Hz 불가 → VLA를 실기에 올리려면 CUDA 머신이나 Jetson이 필요.</li>
+  </ul>
+  <h3>설명서 이해</h3>
+  <ul>
+    <li>MEPNet(2022)은 재렌더링된 설명서에서 단계별 <span class="num">82–93%</span>. 원본 스캔 PDF는 다루지 않는다.</li>
+    <li>2025–26 벤치마크는 냉정하다. LEGO-Puzzles: 멀티모달 모델이 8단계쯤에서 계획 정확도 0%. Brick-Composer(2026-06): SOTA 모델 단계별 성공 <span class="num">&lt;1%</span>, Qwen-3-8B 파인튜닝 후 <span class="num">15%</span>. IKEA-Bench: Gemini 3.1 Pro 단계 매칭 <span class="num">63–65%</span>. GPT-5나 Claude로 레고 설명서를 평가한 공개 결과는 없다.</li>
+    <li>실용 경로는 Manual2Skill(RSS 2025) 방식이다. VLM이 페이지를 읽어 구조화된 조립 그래프를 만들고, 스터드 격자 제약으로 검증하고, 사람이 확인 UI에서 고친다. 완전 자동은 목표가 아니라 부산물로 둔다.</li>
+  </ul>
+
+  <h2>4. 판정</h2>
+  <p><strong>원래 목표 그대로(아무 세트, 스캔한 설명서, 정품 브릭)는 이 하드웨어로는 성립하지 않는다.</strong> 정밀도가 10배 부족하고, 압입력은 한계 근처이며, 설명서 읽기의 최신 성능이 단계별 15%다. 세 가지가 동시에 미해결이면 한 사람이 넉 달에 풀 문제가 아니다.</p>
+  <p><strong>범위를 이렇게 바꾸면 성립한다.</strong> 브릭은 DUPLO, 베이스판은 고정하고 마커를 붙이며, 부품은 종류별 통에 미리 나눠 두고, 설명서는 처음엔 디지털 계획(LDraw)으로 받되 스캔 파이프라인은 별도 트랙으로 키운다. 이 조건에서 "설명서대로 DUPLO 모델 5~10단계를 자율 조립"은 4~8개월짜리 프로젝트이고, 취미용 팔로 이걸 보여준 사례가 아직 없으므로 성공하면 공개할 가치가 있는 결과다.</p>
+  <p>핵심 통찰은 두 개다. 첫째, <strong>사람이 리더암으로 못 하는 일은 로봇이 배울 수 없다.</strong> 그래서 하드웨어 게이트를 학습보다 앞에 둔다. 둘째, <strong>플래너 + 단일 스텝 정책의 하이브리드</strong>가 end-to-end VLA보다 두 벤치마크에서 모두 앞섰으니, 처음부터 그 구조로 짠다.</p>
+
+  <h2>5. 로드맵</h2>
+  <p>단계 번호는 실제 순서다. 각 단계에 성공 기준을 달아 두었고, 1단계는 통과 못 하면 다음으로 못 가는 게이트다.</p>
+  <div class="steps">
+    <div class="step">
+      <div><div class="no">0</div><div class="when">1~2주</div></div>
+      <div>
+        <h3>파이프라인 한 바퀴 완주</h3>
+        <p>지금 세팅 그대로 "DUPLO 브릭 하나를 통에서 집어 베이스판 위 표시된 자리에 놓기"를 한 팔로 50에피소드 수집(lerobot-record, 30 fps), 클라우드에서 ACT 학습, 실기에서 20회 평가. 병행: 왼쪽 리더 전원선과 USB 허브 정리, 손목 카메라 2대 주문.</p>
+        <div class="crit">성공 기준: 자동 평가 20회 중 12회 이상 성공(60%). 수집→학습→배포 명령어와 소요 시간이 README에 기록됨.</div>
+      </div>
+    </div>
+    <div class="step gate">
+      <div><div class="no">1</div><div class="when">3~6주 · 게이트</div></div>
+      <div>
+        <h3>"누르기" 프리미티브와 하드웨어</h3>
+        <p>고정 DUPLO 베이스판에 AprilTag를 붙이고, 그리퍼를 바꾼다(평행 그리퍼 출력 또는 TPU 컴플라이언트 핑거, CMU식 스터드 툴 참고). 손목 카메라를 달고 60 fps 글로벌 셔터로 교체. 그다음 <strong>사람이 리더암으로</strong> DUPLO 2×2를 베이스판에 안착시키는 테스트를 30회 한다. 서보 전류(Present_Current)를 힘 대용 신호로 기록해 압입 순간을 데이터에서 볼 수 있게 한다.</p>
+        <div class="crit">게이트: 텔레옵 안착 성공 27/30 이상(90%), 그리퍼 과부하 없이. 미달이면 학습으로 넘어가지 말고 그리퍼·팔 강성·베이스판 고정을 다시 손본다.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div><div class="no">2</div><div class="when">6~10주</div></div>
+      <div>
+        <h3>단일 스텝 학습 조립</h3>
+        <p>"통에서 지정 브릭을 집어 지정 스터드 위치에 압입"을 목표 위치 조건(탑뷰에 목표 표시 또는 목표 이미지)으로 100~150에피소드 수집. ACT를 기준선으로, SmolVLA와 π0.5를 클라우드에서 파인튜닝해 비교. 압입 마무리가 불안정하면 HIL-SERL 또는 DAgger로 그 구간만 보강.</p>
+        <div class="crit">성공 기준: 단일 스텝 자율 성공 80% 이상(BrickCraft 86%가 참고 상한). 실패 유형(정렬, 압입, 파지) 분포가 기록됨.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div><div class="no">3</div><div class="when">10~16주</div></div>
+      <div>
+        <h3>계획 실행과 양팔</h3>
+        <p>LDraw 파일에서 단계 목록(부품·색·좌표·방향)을 만들고, 단계마다 2단계 정책을 호출한 뒤 탑뷰로 안착을 검증하고 실패 시 재시도한다. 두 번째 팔은 모델을 잡아 고정하거나 다음 브릭을 건네는 역할로 투입(bi_so100 데이터셋의 left_/right_ 키 그대로 사용).</p>
+        <div class="crit">성공 기준: 5~10단계 DUPLO 모델을 사람 개입 없이 5회 중 3회 이상 완성.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div><div class="no">4</div><div class="when">8주부터 병행</div></div>
+      <div>
+        <h3>설명서 읽기</h3>
+        <p>설명서 페이지 이미지 → 단계 JSON(3단계와 같은 스키마)을 VLM으로 생성하고, 같은 세트의 LDraw를 정답으로 단계별 정확도를 잰다. 스터드 격자와 겹침 제약으로 자동 검증하고, 틀린 단계를 사람이 고치는 확인 화면을 만든다. 기대치는 원시 60% 안팎이므로 "검증하고 고치는 흐름"이 산출물이다.</p>
+        <div class="crit">성공 기준: 간단한 DUPLO 세트 3종에서 사람 확인 포함 100% 계획 생성, 확인에 드는 시간이 손으로 쓰는 것보다 짧음.</div>
+      </div>
+    </div>
+    <div class="step">
+      <div><div class="no">+</div><div class="when">DUPLO 성공 후</div></div>
+      <div>
+        <h3>정품 LEGO로 확장 (선택)</h3>
+        <p>CMU식 삽입 후 비틀기 툴과 핑거팁 카메라(0.8 mm 이하 오차에서 100%)를 SO-101에 이식해 볼 수 있다. 그래도 백래시 때문에 팔 자체를 더 단단한 것으로 바꿔야 할 가능성이 크다. 이 판단은 3단계 데이터를 보고 한다.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>6. 공부 순서</h2>
+  <ol>
+    <li><strong>지금(0단계와 함께):</strong> lerobot 문서 il_robots와 ACT 튜토리얼, ACT 논문(Zhao 2023), Sherry Chen의 SO-101 ACT 학습기(에피소드 수와 카메라 배치 교훈). rerun으로 데이터셋 보는 법.</li>
+    <li><strong>1단계:</strong> 카메라 캘리브레이션과 AprilTag, SO-101 순기구학/역기구학(lerobot의 kinematics.py), Feetech 서보의 전류·부하 레지스터. CMU의 LEGO 툴 설계 논문과 Eye-in-Finger로 "정렬을 어디서 보정하는가"를 익힌다.</li>
+    <li><strong>2단계:</strong> Diffusion Policy(Chi 2023)와 SmolVLA·π0.5 논문, HIL-SERL 논문과 lerobot hilserl 문서, DAgger. BrickCraft와 WorkBenchMark는 실험 설계 그대로 참고한다.</li>
+    <li><strong>3~4단계:</strong> LDraw 포맷과 Studio, MEPNet과 Manual2Skill(설명서→계획 그래프), VLM 구조화 출력과 검증 루프.</li>
+  </ol>
+
+  <div class="parts">
+    <div class="head"><span class="sq"></span>준비물</div>
+    <ul>
+      <li><span>Arducam OV9782 글로벌 셔터 손목 카메라 (1280×800@100 fps)</span><span class="q">×2, 약 $60/개</span></li>
+      <li><span>SO-101용 손목 카메라 마운트 출력 (Printables 1774532)</span><span class="q">×2</span></li>
+      <li><span>DUPLO 베이스판과 2×2·2×4 브릭, 색상별</span><span class="q">1세트</span></li>
+      <li><span>평행 그리퍼(Robonine 공개 설계) 또는 TPU 95A 핑거 출력</span><span class="q">팔로워 2개분</span></li>
+      <li><span>AprilTag 인쇄물 (베이스판 모서리용)</span><span class="q">4~8장</span></li>
+      <li><span>전원 공급형 USB 허브, 왼쪽 리더 DC 잭/케이블 점검</span><span class="q">1개</span></li>
+      <li><span>클라우드 GPU 예산 (HF Jobs a10g 또는 4090 임대)</span><span class="q">$1~2/h, 월 20~40 h</span></li>
+      <li><span>lerobot 0.6.x용 Python 3.12 venv (VLA·RL 단계에서)</span><span class="q">2단계 진입 시</span></li>
+    </ul>
+  </div>
+
+  <h2>7. 리스크와 완화</h2>
+  <ul class="risks">
+    <li><strong>팔 정밀도 부족.</strong> 마지막 mm는 손목 카메라 서보잉과 컴플라이언트 핑거로 흡수. 베이스판을 볼트로 고정해 오차 원인을 팔로 한정.</li>
+    <li><strong>그리퍼 서보 소손.</strong> 이미 과부하 보호가 걸렸다. 압입은 팔 전체로, 파지는 필요한 만큼만. 100회 넘는 수집 세션엔 휴식 시간을 둔다.</li>
+    <li><strong>맥 학습 불안정.</strong> MPS의 ACT NaN 보고가 있다. 학습은 처음부터 클라우드로 두고 맥은 수집과 추론에 쓴다.</li>
+    <li><strong>lerobot 버전 변화.</strong> 0.5.0에서 캘리브레이션 규약이 바뀌었고 0.6은 Python 3.12다. 0.4.0에서 만든 데이터셋은 이전 시 변환이 필요하므로, 이전 시점을 2단계 초입으로 못 박고 그 전에는 버전을 건드리지 않는다.</li>
+    <li><strong>설명서 읽기의 낮은 상한.</strong> 자동화 100%를 약속하지 않는다. 사람 확인이 든 흐름으로 정의하면 4단계는 실패할 수 없는 설계가 된다.</li>
+    <li><strong>범위 확장 유혹.</strong> 정품 LEGO와 임의 세트는 DUPLO 5~10단계가 5회 중 3회 성공한 뒤에만 논의한다.</li>
+  </ul>
+
+  <h2>출처</h2>
+  <ul class="sources">
+    <li>MEPNet, ECCV 2022 — <a href="https://arxiv.org/abs/2207.12572">arxiv 2207.12572</a></li>
+    <li>SCANet — <a href="https://arxiv.org/abs/2403.18195">2403.18195</a></li>
+    <li>LEGO-Puzzles — <a href="https://arxiv.org/abs/2503.19990">2503.19990</a></li>
+    <li>Brick-Composer / BC-Bench — <a href="https://arxiv.org/abs/2606.05445">2606.05445</a></li>
+    <li>IKEA-Bench — <a href="https://arxiv.org/html/2604.00913">2604.00913</a></li>
+    <li>Manual2Skill, RSS 2025 — <a href="https://arxiv.org/abs/2502.10090">2502.10090</a></li>
+    <li>LegoGPT/BrickGPT — <a href="https://arxiv.org/abs/2505.05469">2505.05469</a></li>
+    <li>CMU LEGO EOAT — <a href="https://arxiv.org/abs/2309.02354">2309.02354</a></li>
+    <li>CMU Eye-in-Finger, IROS 2025 — <a href="https://arxiv.org/abs/2503.06848">2503.06848</a></li>
+    <li>CMU LEGO 연구 페이지 — <a href="https://icontrol.ri.cmu.edu/research/lego.html">icontrol.ri.cmu.edu</a></li>
+    <li>BrickCraft (Duplo, Diffusion Policy) — <a href="https://arxiv.org/abs/2605.07605">2605.07605</a></li>
+    <li>WorkBenchMark (Duplo) — <a href="https://workbenchmark.github.io/">workbenchmark.github.io</a></li>
+    <li>SmolVLA — <a href="https://arxiv.org/abs/2506.01844">2506.01844</a></li>
+    <li>VLA-REPLICA (SO-101 벤치마크) — <a href="https://arxiv.org/html/2605.20774">2605.20774</a></li>
+    <li>lerobot 논문 — <a href="https://arxiv.org/html/2602.22818v1">2602.22818</a></li>
+    <li>lerobot 릴리스 — <a href="https://github.com/huggingface/lerobot/releases">github releases</a></li>
+    <li>lerobot v0.5 / v0.6 블로그 — <a href="https://huggingface.co/blog/lerobot-release-v050">v0.5</a>, <a href="https://huggingface.co/blog/lerobot-release-v060">v0.6</a></li>
+    <li>lerobot 문서: <a href="https://huggingface.co/docs/lerobot/il_robots">il_robots</a>, <a href="https://huggingface.co/docs/lerobot/hilserl">hilserl</a>, <a href="https://huggingface.co/docs/lerobot/en/smolvla">smolvla</a>, <a href="https://huggingface.co/docs/lerobot/hardware_guide">hardware guide</a></li>
+    <li>SO-101 ACT 학습기 — <a href="https://huggingface.co/blog/sherryxychen/train-act-on-so-101">sherryxychen</a></li>
+    <li>STS3215 백래시·반복정밀도 측정 — <a href="https://robonine.com/testing-of-feetech-sts3215-servomotor-backlash-repeatability-and-torque/">robonine</a></li>
+    <li>SO-101 평행 그리퍼 — <a href="https://github.com/roboninecom/SO-ARM100-101-Parallel-Gripper">github</a></li>
+    <li>LEGO 공차·클러치 — <a href="https://www.thewave.engineer/articles.html/productivity/legos-0002mm-specification-and-its-implications-for-manufacturing-r120/">thewave.engineer</a>, <a href="https://lambsandwich.net/welcome-to-lambsandwich-net/a-comment-on-lego-clutch-power/">lambsandwich</a></li>
+    <li>Arducam OV9782 — <a href="https://www.uctronics.com/arducam-global-shutter-color-usb-1mp-ov9782-uvc-webcam-module.html">uctronics</a>; 마운트 — <a href="https://www.printables.com/model/1774532-waveshare-ov9281-camera-mount-for-lerobot-so-101-a">printables</a></li>
+    <li>MPS 학습 이슈 — <a href="https://github.com/huggingface/lerobot/issues/1066">#1066</a>; 카메라 fps와 제어 주기 — <a href="https://github.com/huggingface/lerobot/issues/652">#652</a></li>
+    <li>HIL-SERL on SO-101 (커뮤니티) — <a href="https://indraneelpatil.github.io/blog/2026/hil-serl/">블로그</a></li>
+  </ul>
+
+  <div class="foot">이 문서는 <code>_private_notes/</code>에 보관되며 하드웨어 세부와 명령어는 같은 폴더의 README를 따른다. 수치 등급: 측정 = 제3자 측정, 추정 = 측정값에서 계산, 주장 = 업체·2차 자료.</div>
+</div>
