@@ -9,12 +9,12 @@ Claude가 매 세션 참고하는 파일. 포트나 id가 바뀌면 여기부터
 
 ## 포트 매핑
 
-| 팔 | 출처 | 포트 | 전압 | 캘리브레이션 파일 (`~/.cache/huggingface/lerobot/calibration/`) |
-|---|---|---|---|---|
-| 오른쪽 팔로워 | 기존 팔 (구 id `my_follower`) | `/dev/tty.usbmodem5B141151751` | 12V | `robots/so100_follower/my_bi_follower_right.json` |
-| 오른쪽 리더 | 기존 팔 (구 id `my_leader`) | `/dev/tty.usbmodem5B141152091` | 7.4V | `teleoperators/so100_leader/my_bi_leader_right.json` |
-| 왼쪽 팔로워 | 새 팔 | `/dev/tty.usbmodem5B140318251` | 12V | `robots/so100_follower/my_bi_follower_left.json` |
-| 왼쪽 리더 | 새 팔 | `/dev/tty.usbmodem5B141151681` | 7.4V | `teleoperators/so100_leader/my_bi_leader_left.json` |
+| 팔            | 출처                          | 포트                           | 전압 | 캘리브레이션 파일 (`~/.cache/huggingface/lerobot/calibration/`) |
+| ------------- | ----------------------------- | ------------------------------ | ---- | --------------------------------------------------------------- |
+| 오른쪽 팔로워 | 기존 팔 (구 id `my_follower`) | `/dev/tty.usbmodem5B141151751` | 12V  | `robots/so100_follower/my_bi_follower_right.json`               |
+| 오른쪽 리더   | 기존 팔 (구 id `my_leader`)   | `/dev/tty.usbmodem5B141152091` | 7.4V | `teleoperators/so100_leader/my_bi_leader_right.json`            |
+| 왼쪽 팔로워   | 새 팔                         | `/dev/tty.usbmodem5B140318251` | 12V  | `robots/so100_follower/my_bi_follower_left.json`                |
+| 왼쪽 리더     | 새 팔                         | `/dev/tty.usbmodem5B141151681` | 7.4V | `teleoperators/so100_leader/my_bi_leader_left.json`             |
 
 - macOS의 `usbmodem` 이름은 USB 허브 슬롯에 따라 정해짐. 꽂는 자리를 바꾸면 이름이 바뀔 수 있음.
 - 리더는 7.4V 모터(약 7.7V로 읽힘), 팔로워는 12V 모터(약 12.2V) → 전압으로 리더/팔로워 구분 가능.
@@ -62,10 +62,10 @@ python outputs/bimanual/release_arms.py
 
 ## 카메라 (2026-09-12 확인)
 
-| OpenCV index | 장치 | 용도 | 설정 |
-|---|---|---|---|
-| 0 | USB 웹캠 (2026-09-12 저녁 교체: 로지텍 VID 046d/PID 0825 = C270으로 추정. 이전 JYU2C-2083은 분리) | `top` | 640x480 @ 30fps. **이 카메라도 모든 해상도 최대 30fps** (최대 해상도 1280x960@30). 60 요청 시 lerobot이 `failed to set fps=60` 에러로 거부 |
-| 1 | 맥북 내장 FaceTime HD | 사용 안 함 | 640x480 요청 시 실측 23fps |
+| OpenCV index | 장치                                                                                              | 용도       | 설정                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0            | USB 웹캠 (2026-09-12 저녁 교체: 로지텍 VID 046d/PID 0825 = C270으로 추정. 이전 JYU2C-2083은 분리) | `top`      | 640x480 @ 30fps. **이 카메라도 모든 해상도 최대 30fps** (최대 해상도 1280x960@30). 60 요청 시 lerobot이 `failed to set fps=60` 에러로 거부 |
+| 1            | 맥북 내장 FaceTime HD                                                                             | 사용 안 함 | 640x480 요청 시 실측 23fps                                                                                                                 |
 
 - **이 웹캠은 모든 해상도에서 최대 30fps** (ffmpeg@7 avfoundation 프로브로 확인: 352x288~1920x1080 전부 30fps, 그 이상 모드 없음). 텔레옵/녹화 루프는 카메라 프레임을 기다리므로 카메라를 붙이면 30Hz가 상한. 60Hz 제어를 원하면 720p60 또는 1080p60(MJPEG) 지원 웹캠이 필요하고, 그때는 `fps: 60` + `--fps=60`(텔레옵) / `--dataset.fps=60`(녹화)으로 사용. 지원 모드 확인 명령: `/opt/homebrew/opt/ffmpeg@7/bin/ffmpeg -f avfoundation -framerate 999 -i "0:none" -t 0.1 -f null -` (에러 메시지에 지원 모드가 나열됨).
 - 시스템 `ffmpeg`(8.x) 바이너리는 x265 라이브러리 불일치로 실행이 안 됨(`brew reinstall ffmpeg`로 고칠 수 있음). lerobot은 PyAV 내장 ffmpeg과 ffmpeg@7 라이브러리를 쓰므로 영향 없음.

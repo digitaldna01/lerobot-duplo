@@ -25,13 +25,13 @@ parser.add_argument(
 parser.add_argument("--step", type=int, default=20)
 args = parser.parse_args()
 
-if args.leader:
-    from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig
+from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig  # noqa: E402
+from lerobot.teleoperators.so_leader import SO101Leader, SO101LeaderConfig  # noqa: E402
 
+dev: SO101Leader | SO101Follower
+if args.leader:
     dev = SO101Leader(SO101LeaderConfig(id=args.id, port=args.port))
 else:
-    from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
-
     dev = SO101Follower(SO101FollowerConfig(id=args.id, port=args.port))
 
 F, m = dev.bus, args.motor

@@ -12,9 +12,9 @@ lerobot 0.5.0에서 캘리브레이션 규약이 바뀌었고 저장 폴더 이�
 **데스크톱에서 처음 연결했을 때 어느 물리 팔이 어느 포트인지 대조**하는 데 쓸 수 있다.
 새로 캘리브레이션하면 모터 EEPROM이 덮어써지므로 그 전에만 유효하다.
 
-| 파일 | 물리 팔 |
-|---|---|
-| `robots/so100_follower/my_bi_follower_left.json` | 왼쪽 팔로워 (베이스라인으로 선택된 팔) |
-| `robots/so100_follower/my_bi_follower_right.json` | 오른쪽 팔로워 (wrist_roll 폭주 이력, 보류) |
-| `teleoperators/so100_leader/my_bi_leader_left.json` | 왼쪽 리더 (전원 순단 이력, 보류) |
-| `teleoperators/so100_leader/my_bi_leader_right.json` | 오른쪽 리더 (베이스라인으로 선택된 팔) |
+| 파일                                                 | 물리 팔                                    |
+| ---------------------------------------------------- | ------------------------------------------ |
+| `robots/so100_follower/my_bi_follower_left.json`     | 왼쪽 팔로워 (베이스라인으로 선택된 팔)     |
+| `robots/so100_follower/my_bi_follower_right.json`    | 오른쪽 팔로워 (wrist_roll 폭주 이력, 보류) |
+| `teleoperators/so100_leader/my_bi_leader_left.json`  | 왼쪽 리더 (전원 순단 이력, 보류)           |
+| `teleoperators/so100_leader/my_bi_leader_right.json` | 오른쪽 리더 (베이스라인으로 선택된 팔)     |

@@ -51,7 +51,7 @@ def probe(port: str):
     bus = FeetechMotorsBus(port=port, motors=motors)
     bus.connect(handshake=False)
     try:
-        found = bus.broadcast_ping()
+        found = bus.broadcast_ping() or {}
         if len(found) != len(cfg.MOTORS):
             return None, None, sorted(found)
         sig = tuple(

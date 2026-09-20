@@ -63,6 +63,17 @@ class _Handler(BaseHTTPRequestHandler):
             pass
 
 
+def _camera_config(name: str) -> OpenCVCameraConfig:
+    c = cfg.CAMERAS[name]
+    return OpenCVCameraConfig(
+        index_or_path=str(c["index_or_path"]),
+        width=int(c["width"]),
+        height=int(c["height"]),
+        fps=int(c["fps"]),
+        fourcc=str(c["fourcc"]),
+    )
+
+
 def _publish(name: str, frame) -> None:
     ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 80])
     if ok:
@@ -117,9 +128,7 @@ def main() -> int:
     args = ap.parse_args()
     cam_names = [] if args.no_camera else args.cameras
 
-    cameras = {
-        n: OpenCVCameraConfig(**{k: v for k, v in cfg.CAMERAS[n].items() if k != "type"}) for n in cam_names
-    }
+    cameras = {n: _camera_config(n) for n in cam_names}
     if args.camera_only:
         return camera_only(cameras, args.port)
     if args.pairs:

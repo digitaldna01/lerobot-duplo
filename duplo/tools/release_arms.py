@@ -5,6 +5,7 @@
 
 실행:  source .venv/bin/activate && python duplo/tools/release_arms.py
 """
+
 import pathlib
 import sys
 import time
@@ -59,8 +60,10 @@ for label, port in FOLLOWERS:
             temp, _ = rd(bus, "Present_Temperature", mid)
             status, _ = rd(bus, "Status", mid)
             flag = bus.packet_handler.getRxPacketError(err2).strip() if err2 else "-"
-            print(f"  {n:14s} id={mid} torque={torque} temp={temp}C load={load} status_reg={status} "
-                  f"packet_error={'(처음 '+bus.packet_handler.getRxPacketError(err).strip()+' -> 지움)' if err and not err2 else flag}")
+            print(
+                f"  {n:14s} id={mid} torque={torque} temp={temp}C load={load} status_reg={status} "
+                f"packet_error={'(처음 ' + bus.packet_handler.getRxPacketError(err).strip() + ' -> 지움)' if err and not err2 else flag}"
+            )
     finally:
         bus.port_handler.closePort()
 

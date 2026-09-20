@@ -80,8 +80,8 @@ MOTORS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_ro
 # JoyandAI JYU2C-2083. udev 링크는 notes/99-duplo.rules (시리얼 기준).
 # fourcc 는 반드시 MJPG: 기본값(YUYV)으로는 이 모듈이 프레임을 내놓지 않는다 (2026-09-20 확인).
 # 두 스트림은 같은 해상도·fps 여야 한다 (계획서 C9).
-CAMERA_KW = {"type": "opencv", "width": 640, "height": 480, "fps": 30, "fourcc": "MJPG"}
-CAMERAS = {
+CAMERA_KW: dict[str, str | int] = {"type": "opencv", "width": 640, "height": 480, "fps": 30, "fourcc": "MJPG"}
+CAMERAS: dict[str, dict[str, str | int]] = {
     "top": {"index_or_path": "/dev/cam_top", **CAMERA_KW},
     "wrist": {"index_or_path": "/dev/cam_wrist", **CAMERA_KW},
 }

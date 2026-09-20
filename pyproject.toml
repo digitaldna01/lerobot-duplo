@@ -442,6 +442,7 @@ default.extend-ignore-re = [
 ]
 default.extend-ignore-identifiers-re = [
     # Add individual words here to ignore them
+    "so100_followe",  # duplo/notes/hardware-notes.md quotes a real typo'd folder name
     "2nd",
     "pn",
     "ser",
