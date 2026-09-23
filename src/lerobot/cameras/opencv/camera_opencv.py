@@ -20,6 +20,8 @@ import logging
 import math
 import os
 import platform
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -175,6 +177,8 @@ class OpenCVCamera(Camera):
         try:
             self._configure_capture_settings()
             self._start_read_thread()
+            if self.config.v4l2_controls:
+                self._apply_v4l2_controls()
 
             if warmup and self.warmup_s > 0:
                 start_time = time.time()
@@ -243,6 +247,43 @@ class OpenCVCamera(Camera):
             # On Windows with DSHOW, changing the resolution can silently override the FOURCC setting.
             # Set FOURCC last to make sure the requested pixel format is actually enforced.
             self._validate_fourcc()
+
+    # Local patch: V4L2 controls sent after the stream starts. Set before streaming they are
+    # cached by the driver but some UVC modules revert to auto exposure on stream start.
+    V4L2_FIRST_FRAME_TIMEOUT_S = 2.0
+
+    def _apply_v4l2_controls(self) -> None:
+        """Sends `config.v4l2_controls` with `v4l2-ctl` once the read thread has its first frame."""
+
+        controls = self.config.v4l2_controls
+        if not controls:
+            return
+        if platform.system() != "Linux":
+            logger.warning(f"{self} v4l2_controls ignored: only supported on Linux.")
+            return
+        v4l2_ctl = shutil.which("v4l2-ctl")
+        if v4l2_ctl is None:
+            logger.warning(f"{self} v4l2_controls ignored: `v4l2-ctl` not found (apt install v4l-utils).")
+            return
+        if not self.new_frame_event.wait(timeout=self.V4L2_FIRST_FRAME_TIMEOUT_S):
+            logger.warning(
+                f"{self} v4l2_controls not applied: no frame within {self.V4L2_FIRST_FRAME_TIMEOUT_S}s."
+            )
+            return
+
+        ctrl_arg = ",".join(f"{k}={v}" for k, v in controls.items())
+        result = subprocess.run(
+            [v4l2_ctl, "-d", str(self.index_or_path), f"--set-ctrl={ctrl_arg}"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0 or result.stderr.strip():
+            logger.warning(
+                f"{self} v4l2-ctl --set-ctrl={ctrl_arg} failed: {result.stderr.strip() or result.stdout.strip()}"
+            )
+        else:
+            logger.info(f"{self} applied v4l2 controls: {ctrl_arg}")
 
     def _validate_fps(self) -> None:
         """Validates and sets the camera's frames per second (FPS)."""

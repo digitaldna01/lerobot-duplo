@@ -386,3 +386,77 @@ def test_rotation(rotation, index_or_path):
             assert camera.width == original_width
             assert camera.height == original_height
             assert img.shape[:2] == (original_height, original_width)
+
+
+# ── Local patch: v4l2_controls sent after the stream starts ─────────────────────────────────────
+
+
+def _connect_with_v4l2(controls, which="/usr/bin/v4l2-ctl", system="Linux", returncode=0, stderr=""):
+    """Connect a camera with `v4l2_controls`, recording each v4l2-ctl call and the camera state at that moment."""
+    module_path = OpenCVCamera.__module__
+    calls = []
+    config = OpenCVCameraConfig(index_or_path=DEFAULT_PNG_FILE_PATH, warmup_s=0, v4l2_controls=controls)
+    camera = OpenCVCamera(config)
+
+    def fake_run(cmd, **kwargs):
+        calls.append({"cmd": cmd, "has_frame": camera.latest_frame is not None})
+        return MagicMock(returncode=returncode, stdout="", stderr=stderr)
+
+    with (
+        patch(f"{module_path}.platform.system", return_value=system),
+        patch(f"{module_path}.shutil.which", return_value=which),
+        patch(f"{module_path}.subprocess.run", side_effect=fake_run) as run,
+    ):
+        camera.connect()
+        try:
+            assert camera.is_connected
+        finally:
+            camera.disconnect()
+    return calls, run
+
+
+def test_v4l2_controls_config_validation():
+    OpenCVCameraConfig(index_or_path=0, v4l2_controls={"auto_exposure": 1, "exposure_time_absolute": 120})
+    OpenCVCameraConfig(index_or_path=0, v4l2_controls={})
+    with pytest.raises(ValueError, match="v4l2_controls"):
+        OpenCVCameraConfig(index_or_path=0, v4l2_controls={"exposure_time_absolute": "120"})
+
+
+def test_v4l2_controls_sent_once_after_first_frame():
+    """The controls must go out after the read thread has a frame: sent earlier, the camera reverts them."""
+    calls, _ = _connect_with_v4l2({"auto_exposure": 1, "exposure_time_absolute": 120})
+
+    assert len(calls) == 1
+    assert calls[0]["has_frame"], "v4l2-ctl ran before the first frame arrived"
+    assert calls[0]["cmd"] == [
+        "/usr/bin/v4l2-ctl",
+        "-d",
+        str(DEFAULT_PNG_FILE_PATH),
+        "--set-ctrl=auto_exposure=1,exposure_time_absolute=120",
+    ]
+
+
+def test_v4l2_controls_not_sent_when_unset():
+    calls, run = _connect_with_v4l2(None)
+    assert calls == []
+    run.assert_not_called()
+
+
+def test_v4l2_controls_skipped_without_v4l2_ctl(caplog):
+    calls, _ = _connect_with_v4l2({"auto_exposure": 1}, which=None)
+    assert calls == []
+    assert "v4l2-ctl" in caplog.text
+
+
+def test_v4l2_controls_skipped_off_linux(caplog):
+    calls, _ = _connect_with_v4l2({"auto_exposure": 1}, system="Darwin")
+    assert calls == []
+    assert "only supported on Linux" in caplog.text
+
+
+def test_v4l2_controls_failure_is_a_warning_not_an_error(caplog):
+    calls, _ = _connect_with_v4l2(
+        {"nonexistent_ctrl": 1}, returncode=1, stderr="unknown control 'nonexistent_ctrl'"
+    )
+    assert len(calls) == 1
+    assert "unknown control" in caplog.text

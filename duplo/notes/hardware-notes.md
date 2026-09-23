@@ -71,7 +71,7 @@ uv run lerobot-teleoperate \
 
 - UVC 1bcf:2281. MJPEG 640×480@30 ~ 1920×1080@30. **`fourcc: MJPG` 필수** — 기본 YUYV로는 프레임을 내놓지 않아 1초 warmup 타임아웃.
 - udev가 시리얼로 링크를 만든다 (`index 0` = 캡처 노드, `index 1`은 메타데이터 노드라 제외). 역할 배정(top=…051, wrist=…060)은 2026-09-20 임시. 마운트에 먼저 다는 쪽이 wrist가 되면 `99-duplo.rules`와 `armconfig.CAMERAS`를 같이 바꾼다.
-- 노출·화이트밸런스 고정: `armconfig.CAMERA_CONTROLS` (노출 120 = 12 ms, WB 5200 K, 60 Hz). lerobot의 OpenCV 카메라에는 이 옵션이 없어서 툴이 열기 직전에 `v4l2-ctl`로 건다 (`apply_camera_controls`). 카메라를 뺐다 꽂으면 초기화된다. **조명을 바꾸면 다시 잡는다** — 9/20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 하얗게 날아갔다. 조명은 캘리브레이션 후 고정.
+- 노출·화이트밸런스 고정: `armconfig.CAMERA_CONTROLS` (노출 120 = 12 ms, WB 5200 K, 60 Hz). 이 모듈은 스트림 시작 때 자동 노출로 되돌아가므로 열기 전에 건 값은 무시된다 (9/23 실측; 자동 노출은 어두우면 40 ms 까지 늘어나 24~25 fps). 로컬 패치 5(`OpenCVCameraConfig.v4l2_controls`)가 첫 프레임 직후에 보낸다. `apply_camera_controls`는 스트리밍 중 재적용 용도. 카메라를 뺐다 꽂으면 초기화된다. **조명을 바꾸면 다시 잡는다** — 9/20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 하얗게 날아갔다. 조명은 캘리브레이션 후 고정.
 - 단독 카메라 실측 fps는 실행마다 26~33으로 편차가 있다(24.04 WSL2). 녹화 전 `camera_test.py`로 한 번 재고 `Record loop slower` 경고가 잦으면 다시 잰다.
 - **WSL2에서는 2대 동시 불가** (vhci_hcd가 isochronous 스케줄링 미구현). 네이티브 Ubuntu에서 재검증.
 - C270(Windows 쪽 bus 4-2)은 데스크톱용 웹캠이지 로봇 카메라가 아니다.

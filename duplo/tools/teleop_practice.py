@@ -72,6 +72,7 @@ def _camera_config(name: str) -> OpenCVCameraConfig:
         height=int(c["height"]),
         fps=int(c["fps"]),
         fourcc=str(c["fourcc"]),
+        v4l2_controls=dict(c["v4l2_controls"]),  # 로컬 패치 5: 첫 프레임 뒤에 노출 고정
     )
 
 
@@ -92,7 +93,6 @@ def _serve(port: int) -> ThreadingHTTPServer:
 def camera_only(cameras: dict, port: int) -> int:
     from lerobot.cameras.opencv import OpenCVCamera
 
-    cfg.apply_camera_controls(*cameras)
     cams = {n: OpenCVCamera(c) for n, c in cameras.items()}
     server = _serve(port)
     for c in cams.values():
@@ -149,7 +149,6 @@ def main() -> int:
         leader = SO101Leader(SO101LeaderConfig(id=la.name, port=la.port))
         pairs.append((leader, follower))
 
-    cfg.apply_camera_controls(*cam_names)
     server = _serve(args.port) if cam_names else None
 
     for leader, follower in pairs:

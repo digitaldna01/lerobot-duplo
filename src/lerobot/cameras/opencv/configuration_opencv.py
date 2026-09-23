@@ -51,6 +51,11 @@ class OpenCVCameraConfig(CameraConfig):
         warmup_s: Time reading frames before returning from connect (in seconds)
         fourcc: FOURCC code for video format (e.g., "MJPG", "YUYV", "I420"). Defaults to None (auto-detect).
         backend: OpenCV backend identifier (https://docs.opencv.org/3.4/d4/d15/group__videoio__flags__base.html). Defaults to ANY.
+        v4l2_controls: Local patch. V4L2 controls (`v4l2-ctl --list-ctrls` names, e.g. `auto_exposure`,
+                      `exposure_time_absolute`) sent with `v4l2-ctl` right after streaming starts. Some UVC
+                      modules (JoyandAI JYU2C) silently revert to auto exposure when the stream starts, so
+                      controls set before `connect()` do not stick; sending them after the first frame does.
+                      Linux only, ignored elsewhere. Defaults to None (camera keeps its own settings).
 
     Note:
         - Only 3-channel color output (RGB/BGR) is currently supported.
@@ -64,6 +69,7 @@ class OpenCVCameraConfig(CameraConfig):
     warmup_s: int = 1
     fourcc: str | None = None
     backend: Cv2Backends = Cv2Backends.ANY
+    v4l2_controls: dict[str, int] | None = None
 
     def __post_init__(self) -> None:
         self.color_mode = ColorMode(self.color_mode)
@@ -74,3 +80,12 @@ class OpenCVCameraConfig(CameraConfig):
             raise ValueError(
                 f"`fourcc` must be a 4-character string (e.g., 'MJPG', 'YUYV'), but '{self.fourcc}' is provided."
             )
+
+        if self.v4l2_controls is not None:
+            bad = {
+                k: v
+                for k, v in self.v4l2_controls.items()
+                if not isinstance(k, str) or not isinstance(v, int)
+            }
+            if bad:
+                raise ValueError(f"`v4l2_controls` must map control names (str) to int values, got {bad}.")
