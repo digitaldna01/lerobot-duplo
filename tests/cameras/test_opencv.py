@@ -415,24 +415,38 @@ def _connect_with_v4l2(controls, which="/usr/bin/v4l2-ctl", system="Linux", retu
     return calls, run
 
 
+def _set_ctrl_args(calls):
+    return [c["cmd"][-1] for c in calls]
+
+
 def test_v4l2_controls_config_validation():
     OpenCVCameraConfig(index_or_path=0, v4l2_controls={"auto_exposure": 1, "exposure_time_absolute": 120})
+    OpenCVCameraConfig(index_or_path=0, v4l2_controls={"white_balance_temperature": [4000, 4100]})
     OpenCVCameraConfig(index_or_path=0, v4l2_controls={})
-    with pytest.raises(ValueError, match="v4l2_controls"):
-        OpenCVCameraConfig(index_or_path=0, v4l2_controls={"exposure_time_absolute": "120"})
+    for bad in ({"exposure_time_absolute": "120"}, {"white_balance_temperature": []}, {"hue": [0, "1"]}):
+        with pytest.raises(ValueError, match="v4l2_controls"):
+            OpenCVCameraConfig(index_or_path=0, v4l2_controls=bad)
 
 
-def test_v4l2_controls_sent_once_after_first_frame():
-    """The controls must go out after the read thread has a frame: sent earlier, the camera reverts them."""
+def test_v4l2_controls_sent_in_order_after_first_frame():
+    """One v4l2-ctl call per control, in dict order, and only after the read thread has a frame:
+    sent earlier the camera reverts them; sent in one combined call the camera may reorder them."""
     calls, _ = _connect_with_v4l2({"auto_exposure": 1, "exposure_time_absolute": 120})
 
-    assert len(calls) == 1
-    assert calls[0]["has_frame"], "v4l2-ctl ran before the first frame arrived"
-    assert calls[0]["cmd"] == [
-        "/usr/bin/v4l2-ctl",
-        "-d",
-        str(DEFAULT_PNG_FILE_PATH),
-        "--set-ctrl=auto_exposure=1,exposure_time_absolute=120",
+    assert all(c["has_frame"] for c in calls), "v4l2-ctl ran before the first frame arrived"
+    assert [c["cmd"][:3] for c in calls] == [["/usr/bin/v4l2-ctl", "-d", str(DEFAULT_PNG_FILE_PATH)]] * 2
+    assert _set_ctrl_args(calls) == ["--set-ctrl=auto_exposure=1", "--set-ctrl=exposure_time_absolute=120"]
+
+
+def test_v4l2_controls_list_value_is_sent_as_a_sequence():
+    calls, _ = _connect_with_v4l2(
+        {"white_balance_automatic": 0, "white_balance_temperature": [4000, 4100], "hue": 0}
+    )
+    assert _set_ctrl_args(calls) == [
+        "--set-ctrl=white_balance_automatic=0",
+        "--set-ctrl=white_balance_temperature=4000",
+        "--set-ctrl=white_balance_temperature=4100",
+        "--set-ctrl=hue=0",
     ]
 
 
@@ -456,7 +470,7 @@ def test_v4l2_controls_skipped_off_linux(caplog):
 
 def test_v4l2_controls_failure_is_a_warning_not_an_error(caplog):
     calls, _ = _connect_with_v4l2(
-        {"nonexistent_ctrl": 1}, returncode=1, stderr="unknown control 'nonexistent_ctrl'"
+        {"nonexistent_ctrl": 1, "hue": 0}, returncode=1, stderr="unknown control 'nonexistent_ctrl'"
     )
-    assert len(calls) == 1
+    assert len(calls) == 2  # a failure does not stop the remaining controls
     assert "unknown control" in caplog.text

@@ -271,19 +271,27 @@ class OpenCVCamera(Camera):
             )
             return
 
-        ctrl_arg = ",".join(f"{k}={v}" for k, v in controls.items())
-        result = subprocess.run(
-            [v4l2_ctl, "-d", str(self.index_or_path), f"--set-ctrl={ctrl_arg}"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0 or result.stderr.strip():
-            logger.warning(
-                f"{self} v4l2-ctl --set-ctrl={ctrl_arg} failed: {result.stderr.strip() or result.stdout.strip()}"
-            )
-        else:
-            logger.info(f"{self} applied v4l2 controls: {ctrl_arg}")
+        # One call per value, in dict order: a single combined call leaves the order the camera sees
+        # undefined (e.g. a temperature applied before auto white balance is switched off is ignored).
+        applied: list[str] = []
+        for name, value in controls.items():
+            for v in value if isinstance(value, list) else [value]:
+                ctrl_arg = f"{name}={v}"
+                result = subprocess.run(
+                    [v4l2_ctl, "-d", str(self.index_or_path), f"--set-ctrl={ctrl_arg}"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if result.returncode != 0 or result.stderr.strip():
+                    logger.warning(
+                        f"{self} v4l2-ctl --set-ctrl={ctrl_arg} failed: "
+                        f"{result.stderr.strip() or result.stdout.strip()}"
+                    )
+                else:
+                    applied.append(ctrl_arg)
+        if applied:
+            logger.info(f"{self} applied v4l2 controls: {','.join(applied)}")
 
     def _validate_fps(self) -> None:
         """Validates and sets the camera's frames per second (FPS)."""

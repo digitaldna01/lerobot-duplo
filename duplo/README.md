@@ -10,13 +10,13 @@ SO-101 + LeRobot로 DUPLO 구조물을 조립하는 프로젝트. 게이트 기�
 
 레포 루트는 **lerobot v0.6.1 소스**이고, 우리 것은 전부 `duplo/` 아래에 있다. 업스트림 대비 소스 변경(로컬 패치)은 다섯이다. 3·4·5의 상세는 `DESKTOP-SETUP.md` §5.
 
-| 패치               | 파일                                                                     | 내용                                                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 종료 시 토크 해제  | `src/lerobot/motors/motors_bus.py`                                       | 모터 하나가 에러를 내도 나머지 모터까지 토크를 끝까지 해제하고, 예외 대신 경고만 남긴다. 회귀 테스트는 `tests/motors/test_feetech.py`                                                  |
-| 쓰기 재시도        | `src/lerobot/motors/motors_bus.py`                                       | 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 1개 유실로 캘리브레이션이 중단되던 문제(2026-09-20, usbipd 경유). 회귀 테스트는 `tests/motors/test_feetech.py`     |
-| 녹화 경고 제한     | `src/lerobot/scripts/lerobot_record.py`                                  | "Record loop is running slower" 경고를 3초에 한 줄로                                                                                                                                   |
-| rerun 비차단       | `src/lerobot/utils/rerun_visualization.py`, `lerobot_teleoperate.py`     | rerun 뷰어가 멈춰도 제어 루프와 토크 해제가 막히지 않는다. 회귀 테스트는 `tests/utils/test_rerun_visualization.py`                                                                     |
-| 카메라 v4l2 컨트롤 | `src/lerobot/cameras/opencv/camera_opencv.py`, `configuration_opencv.py` | `v4l2_controls` 를 첫 프레임 직후에 v4l2-ctl 로 보낸다. JYU2C 가 스트림 시작 때 자동 노출로 되돌아가 24 fps 로 떨어지던 문제(2026-09-23). 회귀 테스트는 `tests/cameras/test_opencv.py` |
+| 패치               | 파일                                                                     | 내용                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 종료 시 토크 해제  | `src/lerobot/motors/motors_bus.py`                                       | 모터 하나가 에러를 내도 나머지 모터까지 토크를 끝까지 해제하고, 예외 대신 경고만 남긴다. 회귀 테스트는 `tests/motors/test_feetech.py`                                                                                        |
+| 쓰기 재시도        | `src/lerobot/motors/motors_bus.py`                                       | 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 1개 유실로 캘리브레이션이 중단되던 문제(2026-09-20, usbipd 경유). 회귀 테스트는 `tests/motors/test_feetech.py`                                           |
+| 녹화 경고 제한     | `src/lerobot/scripts/lerobot_record.py`                                  | "Record loop is running slower" 경고를 3초에 한 줄로                                                                                                                                                                         |
+| rerun 비차단       | `src/lerobot/utils/rerun_visualization.py`, `lerobot_teleoperate.py`     | rerun 뷰어가 멈춰도 제어 루프와 토크 해제가 막히지 않는다. 회귀 테스트는 `tests/utils/test_rerun_visualization.py`                                                                                                           |
+| 카메라 v4l2 컨트롤 | `src/lerobot/cameras/opencv/camera_opencv.py`, `configuration_opencv.py` | `v4l2_controls` 를 첫 프레임 직후에 v4l2-ctl 로 하나씩 순서대로 보낸다 (list 값은 순차 전송). JYU2C 가 스트림 시작 때 자동 노출로 되돌아가 24 fps 로 떨어지던 문제(2026-09-23). 회귀 테스트는 `tests/cameras/test_opencv.py` |
 
 P 게인은 0.6.x에서 설정 필드가 되어 패치가 필요 없다. `--robot.position_p_coefficient=24`로 준다.
 

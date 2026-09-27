@@ -82,20 +82,40 @@ MOTORS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_ro
 # fourcc 는 반드시 MJPG: 이 모듈의 USB 전송 단위가 1020 B 라 YUYV 640x480 30 fps(18 MB/s)가 안 들어간다
 # (2026-09-20 프레임 없음, 2026-09-23 원인 확인). 두 스트림은 같은 해상도·fps 여야 한다 (계획서 C9).
 #
-# 노출·화이트밸런스 고정 (2026-09-20, 흰 종이 + 스탠드 간접광 기준). 자동이면 팔이 들어올 때마다
-# 밝기와 색이 바뀌어 에피소드 간 일관성이 깨지고, 어두우면 노출이 40 ms 까지 늘어나 24~25 fps 로 떨어진다.
+# 노출·화이트밸런스 고정 (2026-09-27, 현재 조명에서 실측). 자동 노출이면 팔이 들어올 때마다 밝기가 바뀌어
+# 에피소드 간 일관성이 깨지고, 어두우면 노출이 40 ms 까지 늘어나 24~25 fps 로 떨어진다.
 # 이 모듈은 스트림이 시작될 때 자동 노출로 되돌아가므로 (2026-09-23 실측) 열기 전에 건 값은 무시된다.
-# 로컬 패치 5: OpenCVCameraConfig.v4l2_controls 로 넘기면 lerobot 이 첫 프레임 직후에 v4l2-ctl 로 보낸다.
-# 조명을 바꾸면 값을 다시 잡는다.
-#   exposure_time_absolute: 100 µs 단위. 120 = 12 ms. 250 (25 ms) 까지는 30 fps, 300 부터 25 fps 이하.
-#   white_balance_temperature: 검은 책상이 중립 회색(BGR 편차 < 10)이 되는 값.
+# 로컬 패치 5: OpenCVCameraConfig.v4l2_controls 로 넘기면 lerobot 이 첫 프레임 직후에 하나씩 순서대로 보낸다.
+# 조명을 바꾸면 값을 다시 잡는다: `uv run python duplo/tools/camera_tune.py top wrist` (notes/hardware-notes.md "카메라").
+#   exposure_time_absolute: 100 µs 단위. 60 Hz 플리커 방지 때문에 실제 노출은 8.3 ms 단위로 반올림된다
+#     (100~160 → 16.7 ms, 180~220 → 25 ms). 250 까지는 30 fps, 300 부터 25 fps 이하.
+#   white_balance_temperature: 화면 중앙(초록 판)의 B 평균 ≈ R 평균이 되는 값. 유닛마다 다르다.
 #   power_line_frequency: 2 = 60 Hz (한국). LED 깜빡임 방지.
-CAMERA_CONTROLS: dict[str, int] = {
+#   brightness..backlight_compensation: 카메라 기본값을 명시 (뺐다 꽂으면 어차피 기본값이지만 상태를 확정).
+# **top 유닛(JYU2C-2083-2602051)은 수동 WB 가 고장**: 스트림을 열 때마다 게인이 한 칸씩 밀려 누적된다
+# (2026-09-27 실측: 새로 열 때마다 B/R 3.1 → 3.8 → 4.5 → … → 190 → 넘쳐서 0.00). 자동 WB 토글, 값 반복 쓰기,
+# 다른 컨트롤 쓰기 모두 소용없다. 자동 WB 는 열 때마다 B/R 1.30~1.41 로 재현되므로 top 은 자동 WB 로 둔다
+# (같은 조명·같은 장면이면 일관됨, 약간 푸른 톤). wrist 유닛(…2602060)은 수동 WB 가 열 때마다 1.06 으로 정확히 재현된다.
+# top 유닛은 교체 후보 — 바꾸면 camera_tune.py 로 수동 WB 값을 잡아 top 도 수동으로 전환한다.
+_CAMERA_CONTROLS_COMMON: dict[str, int] = {
     "auto_exposure": 1,
-    "exposure_time_absolute": 120,
-    "white_balance_automatic": 0,
-    "white_balance_temperature": 5200,
     "power_line_frequency": 2,
+    "brightness": 0,
+    "contrast": 2,
+    "saturation": 56,
+    "hue": 0,
+    "gamma": 100,
+    "sharpness": 2,
+    "backlight_compensation": 0,
+}
+CAMERA_CONTROLS: dict[str, dict[str, int]] = {
+    "top": {**_CAMERA_CONTROLS_COMMON, "exposure_time_absolute": 250, "white_balance_automatic": 1},
+    "wrist": {
+        **_CAMERA_CONTROLS_COMMON,
+        "exposure_time_absolute": 200,
+        "white_balance_automatic": 0,
+        "white_balance_temperature": 4550,
+    },
 }
 CAMERA_KW: dict[str, Any] = {  # OpenCVCameraConfig 필드 이름 그대로 (cameras_json 이 JSON 으로 넘긴다)
     "type": "opencv",
@@ -103,17 +123,17 @@ CAMERA_KW: dict[str, Any] = {  # OpenCVCameraConfig 필드 이름 그대로 (cam
     "height": 480,
     "fps": 30,
     "fourcc": "MJPG",
-    "v4l2_controls": CAMERA_CONTROLS,
 }
 CAMERAS: dict[str, dict[str, Any]] = {
-    "top": {"index_or_path": "/dev/cam_top", **CAMERA_KW},
-    "wrist": {"index_or_path": "/dev/cam_wrist", **CAMERA_KW},
+    n: {"index_or_path": f"/dev/cam_{n}", **CAMERA_KW, "v4l2_controls": CAMERA_CONTROLS[n]}
+    for n in ("top", "wrist")
 }
 
 
-def apply_camera_controls(*names: str) -> None:
+def apply_camera_controls(*names: str, reset_wb: bool = False) -> None:
     """v4l2-ctl 로 CAMERA_CONTROLS 를 다시 보낸다. **스트리밍 중인** 카메라에만 효과가 있다
-    (녹화 중 조명이 바뀌어 값을 고칠 때). 평소에는 CAMERAS 의 v4l2_controls 로 lerobot 이 알아서 건다."""
+    (녹화 중 조명이 바뀌어 값을 고칠 때). 평소에는 CAMERAS 의 v4l2_controls 로 lerobot 이 알아서 건다.
+    reset_wb=True 면 자동 WB 를 한 번 켰다 끈 뒤 보낸다 (수동 WB 카메라가 청록/자주색으로 굳었을 때)."""
     import shutil
     import subprocess
 
@@ -121,9 +141,15 @@ def apply_camera_controls(*names: str) -> None:
     if not v4l2_ctl:
         print("경고: v4l2-ctl 없음 (sudo apt install v4l-utils). 카메라가 자동 노출로 돈다.")
         return
-    ctrl_arg = ",".join(f"{k}={v}" for k, v in CAMERA_CONTROLS.items())
     for n in names or ("top",):
         dev = str(CAMERAS[n]["index_or_path"])
+        if reset_wb:
+            subprocess.run(
+                [v4l2_ctl, "-d", dev, "--set-ctrl=white_balance_automatic=1"],
+                check=False,
+                capture_output=True,
+            )
+        ctrl_arg = ",".join(f"{k}={v}" for k, v in CAMERA_CONTROLS[n].items())
         subprocess.run([v4l2_ctl, "-d", dev, f"--set-ctrl={ctrl_arg}"], check=False, capture_output=True)
 
 
