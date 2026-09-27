@@ -170,7 +170,8 @@ def teleop_command(*cameras: str) -> str:
         f"  --teleop.type={TELEOP_TYPE} --teleop.port={LEADER_PORT} --teleop.id={LEADER_ID}"
     )
     if cameras:
-        cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true"
+        # display_compressed_images: rerun 서버가 과거 프레임을 1 GiB 까지 쌓다가 경고를 내므로 JPEG 로 넣는다 (fps 무관)
+        cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true --display_compressed_images=true"
     return cmd
 
 
