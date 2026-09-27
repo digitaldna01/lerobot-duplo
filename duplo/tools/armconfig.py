@@ -170,8 +170,9 @@ def teleop_command(*cameras: str) -> str:
         f"  --teleop.type={TELEOP_TYPE} --teleop.port={LEADER_PORT} --teleop.id={LEADER_ID}"
     )
     if cameras:
-        # display_compressed_images: rerun 서버가 과거 프레임을 1 GiB 까지 쌓다가 경고를 내므로 JPEG 로 넣는다 (fps 무관)
-        cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true --display_compressed_images=true"
+        # --display_compressed_images 는 쓰지 않는다: rerun 뷰어 0.32+ 가 JPEG 디코드에서 멈춘다 (2026-09-27 실측,
+        # 0.31.1 은 정상). 원본(raw)은 뷰어가 1 GiB 넘으면 "Dropping the oldest" 안내를 내지만 무해하다.
+        cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true"
     return cmd
 
 

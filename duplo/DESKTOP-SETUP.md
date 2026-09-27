@@ -156,7 +156,9 @@ uv run lerobot-teleoperate \
 
 **녹화 옵션 주의 (0.6.1).** `--dataset.video_encoding_batch_size` 를 1 보다 크게 주면 Esc 나 종료 시 `_meta.episodes` 가 None 이라 죽는다(에피소드 메타를 메모리에 모아 두는데 배치 인코더는 디스크에 있다고 가정). 기본값 1 을 쓰고, 인코더가 루프를 느리게 하면 `--dataset.encoder_threads=2`. `--dataset.no_stamp=true` 로 이름에 타임스탬프가 붙지 않게 한다. 같은 이름 폴더가 있으면 `FileExistsError` — 이어 녹화는 `--resume=true`, 새로 하려면 `rm -rf ~/.cache/huggingface/lerobot/<repo_id>`. 정책 실행·평가 녹화는 `lerobot-record` 가 아니라 **`lerobot-rollout --strategy.type=episodic --policy.path=...`** 이고 데이터셋 이름은 `rollout_` 로 시작해야 한다.
 
-**로컬 패치 3 (`lerobot_record.py`)**: "Record loop is running slower" 경고를 3초에 한 줄로 제한. 원래는 느린 루프마다 찍혀서 에피소드/리셋 안내가 안 보였다.
+**로컬 패치 3 (`lerobot_record.py`)**: "Record loop is running slower" 경고를 3초에 한 줄로 제한. 원래는 느린 루프마다 찍혀서 에피소드/리셋 안내가 안 보였다. 2026-09-27 추가: 리셋 구간의 `record_loop` 호출이 `display_compressed_images` 를 빠뜨리던 것을 고침 (옵션이 켜져 있으면 리셋 구간만 원본으로 가던 불일치).
+
+**`--display_compressed_images=true` 는 쓰지 않는다 (2026-09-27 확정, rerun-sdk 0.33.1).** rerun 뷰어 0.32 이상은 SDK 가 보낸 JPEG(`rr.Image.compress()`)를 디코드하는 rayon 스레드가 100% 로 돌며 멈춘다 — 메인 스레드가 렌더링을 안 해 GNOME "응답 없음" 창이 뜨고, SDK 버퍼가 차면 `Sender has been blocked` 경고가 나온다. 이미지 내용·카메라 수·Wayland/X11·리셋 구간·음성·키 입력 전부 무관하고, 같은 데이터를 뷰어 0.31.1 로 받으면 정상. 원본(raw)은 정상(테스트 90 s, 텔레옵 3 분; 1 GiB 넘으면 `Dropping the oldest log messages` 안내가 나오지만 무해). 진단 도구: `uv run python duplo/tools/rerun_viewer_check.py` (raw / jpeg 각각 30 s 돌려 뷰어 스레드 상태로 판정). rerun 을 0.31.x 로 내리면 JPEG 도 되지만 락파일을 바꿔야 하므로 보류. 뷰어가 멈춰도 패치 4 덕에 팔은 얼지 않는다.
 
 **로컬 패치 5 (`camera_opencv.py`, `configuration_opencv.py`)**: `OpenCVCameraConfig.v4l2_controls` (dict) 를 받아 `connect()` 가 읽기 스레드의 첫 프레임을 확인한 뒤 `v4l2-ctl --set-ctrl=...` 로 컨트롤 하나씩 dict 순서대로 보낸다 (한 번에 보내면 카메라가 받는 순서가 정해지지 않아 자동 WB 를 끄기 전에 색온도가 적용되는 식으로 무시된다). 값이 list 면 순차 전송 (`{"white_balance_temperature": [4000, 4100]}`). JYU2C 는 스트림 시작 때 노출을 자동으로 되돌리므로 그 뒤에 보내야 센서에 적용된다. 리눅스 전용, v4l2-ctl 없거나 실패하면 경고만. 회귀 테스트: `tests/cameras/test_opencv.py` 의 "Local patch" 절.
 
