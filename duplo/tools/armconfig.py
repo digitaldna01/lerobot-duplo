@@ -212,6 +212,14 @@ def teleop_command(*cameras: str) -> str:
     return cmd
 
 
+def dataset_root(repo_id: str) -> str:
+    """lerobot 이 root=None 일 때 쓰는 기본 위치와 같은 경로 (HF_LEROBOT_HOME 존중)."""
+    home = os.getenv("HF_LEROBOT_HOME") or os.path.join(
+        os.getenv("HF_HOME", os.path.expanduser("~/.cache/huggingface")), "lerobot"
+    )
+    return os.path.join(home, repo_id)
+
+
 def record_command(
     repo_id: str,
     *cameras: str,
@@ -224,12 +232,15 @@ def record_command(
     """녹화 명령 (그리퍼 가드 + 로컬 패치 7 의 teleop_action 진단 피처). 기본은 카메라 2 대.
 
     데이터셋의 action 은 팔로워에 실제 보낸 목표 (패치 7). 리더 원입력은 teleop_action 에 따로 남는다.
-    같은 이름 폴더가 있으면 FileExistsError — 이어 녹화는 --resume=true 를 덧붙인다."""
+    같은 이름 폴더가 있으면 FileExistsError — 이어 녹화는 --resume=true 를 덧붙인다.
+    --dataset.root 를 항상 명시한다: 0.6.1 의 resume() 은 root=None 이면 거부한다 (2026-09-27 stage1_trial 2 회차에서 발생).
+    기본 캐시 경로와 같은 값이라 create 때 줘도 저장 위치는 변하지 않는다."""
     cams = cameras or ("top", "wrist")
     cmd = (
         "lerobot-record \\\n" + _robot_teleop_args() + f" \\\n"
         f"  --robot.cameras='{cameras_json(*cams)}' \\\n"
-        f"  --dataset.repo_id={repo_id} --dataset.single_task='{task}' \\\n"
+        f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
+        f"  --dataset.single_task='{task}' \\\n"
         f"  --dataset.fps={CAMERA_KW['fps']} --dataset.num_episodes={num_episodes} "
         f"--dataset.episode_time_s={episode_time_s} --dataset.reset_time_s={reset_time_s} \\\n"
         "  --dataset.no_stamp=true --dataset.push_to_hub=false --dataset.save_teleop_action=true"
