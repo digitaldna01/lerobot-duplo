@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from lerobot.cameras import CameraConfig
 
 from ..config import RobotConfig
+from .gripper_guard import GripperContactGuardConfig
 
 
 @dataclass
@@ -51,6 +52,12 @@ class SOFollowerConfig:
     # at once, which otherwise aborts the control loop. Retries are immediate (no sleep) and only happen on
     # failure, so the steady-state read cost is unchanged.
     num_read_retries: int = 2
+
+    # Local patch 6: contact guard for the gripper (see gripper_guard.py). Off by default so upstream
+    # behaviour is unchanged; enable with `--robot.gripper_guard.enabled=true`. When on, `send_action`
+    # reads the gripper's Present_Position and Present_Current every call (two extra single-motor reads)
+    # and never commands the gripper more than `hold_margin` below the position where it got blocked.
+    gripper_guard: GripperContactGuardConfig = field(default_factory=GripperContactGuardConfig)
 
 
 @RobotConfig.register_subclass("so101_follower")

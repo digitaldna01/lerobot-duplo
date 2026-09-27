@@ -127,3 +127,58 @@ def test_record_and_replay(tmp_path):
         mock_get_safe_version.return_value = "v3.0"
         mock_snapshot_download.return_value = str(tmp_path / "record_and_replay")
         replay(replay_cfg)
+
+
+def test_record_stores_sent_action_and_optional_teleop_action(tmp_path):
+    """Local patch 7: `action` is what the robot actually sent; `teleop_action` keeps the teleop input."""
+    import numpy as np
+
+    from lerobot.utils.constants import ACTION, TELEOP_ACTION
+    from tests.mocks.mock_robot import MockRobot
+
+    def shifted_send_action(self, action):
+        return {k: v + 1.0 for k, v in action.items()}
+
+    cfg = RecordConfig(
+        robot=MockRobotConfig(),
+        dataset=DatasetRecordConfig(
+            repo_id=DUMMY_REPO_ID,
+            single_task="Dummy task",
+            root=tmp_path / "record",
+            num_episodes=1,
+            episode_time_s=0.1,
+            reset_time_s=0,
+            push_to_hub=False,
+            save_teleop_action=True,
+        ),
+        teleop=MockTeleopConfig(),
+        play_sounds=False,
+    )
+    with patch.object(MockRobot, "send_action", shifted_send_action):
+        dataset = record(cfg)
+
+    assert TELEOP_ACTION in dataset.features
+    assert dataset.features[TELEOP_ACTION]["names"] == dataset.features[ACTION]["names"]
+    frame = dataset[0]
+    assert np.allclose(frame[ACTION].numpy(), frame[TELEOP_ACTION].numpy() + 1.0)
+
+
+def test_record_without_teleop_action_feature_by_default(tmp_path):
+    from lerobot.utils.constants import TELEOP_ACTION
+
+    cfg = RecordConfig(
+        robot=MockRobotConfig(),
+        dataset=DatasetRecordConfig(
+            repo_id=DUMMY_REPO_ID,
+            single_task="Dummy task",
+            root=tmp_path / "record",
+            num_episodes=1,
+            episode_time_s=0.1,
+            reset_time_s=0,
+            push_to_hub=False,
+        ),
+        teleop=MockTeleopConfig(),
+        play_sounds=False,
+    )
+    dataset = record(cfg)
+    assert TELEOP_ACTION not in dataset.features

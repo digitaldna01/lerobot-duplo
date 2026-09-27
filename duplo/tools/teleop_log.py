@@ -30,7 +30,12 @@ fport, fid = cfg.FOLLOWER_PORT, cfg.FOLLOWER_ID
 
 leader = SO101Leader(SO101LeaderConfig(id=lid, port=lport))
 follower = SO101Follower(
-    SO101FollowerConfig(id=fid, port=fport, position_p_coefficient=cfg.POSITION_P_COEFFICIENT)
+    SO101FollowerConfig(
+        id=fid,
+        port=fport,
+        position_p_coefficient=cfg.POSITION_P_COEFFICIENT,
+        gripper_guard=cfg.gripper_guard_config(),
+    )
 )
 leader.connect()
 follower.connect()

@@ -30,6 +30,7 @@ from lerobot.utils.decorators import check_if_already_connected, check_if_not_co
 from ..robot import Robot
 from ..utils import ensure_safe_goal_position
 from .config_so_follower import SOFollowerRobotConfig
+from .gripper_guard import GripperContactGuard
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,11 @@ class SOFollower(Robot):
             calibration=self.calibration,
         )
         self.cameras = make_cameras_from_configs(config.cameras)
+        # Local patch 6: optional gripper contact guard (see gripper_guard.py).
+        self.gripper_guard = (
+            GripperContactGuard(config.gripper_guard) if config.gripper_guard.enabled else None
+        )
+        self._gripper_guard_last_warning = 0.0
 
     @property
     def _motors_ft(self) -> dict[str, type]:
@@ -225,9 +231,33 @@ class SOFollower(Robot):
             goal_present_pos = {key: (g_pos, present_pos[key]) for key, g_pos in goal_pos.items()}
             goal_pos = ensure_safe_goal_position(goal_present_pos, self.config.max_relative_target)
 
+        # Local patch 6: never push the gripper into an object it is already blocked by.
+        if self.gripper_guard is not None and "gripper" in goal_pos:
+            goal_pos["gripper"] = self._guard_gripper_goal(goal_pos["gripper"])
+
         # Send goal position to the arm
         self.bus.sync_write("Goal_Position", goal_pos)
         return {f"{motor}.pos": val for motor, val in goal_pos.items()}
+
+    def _guard_gripper_goal(self, goal: float) -> float:
+        """Run the contact guard on the requested gripper goal. Two single-motor reads per call.
+
+        If the gripper cannot be read (e.g. the servo already answers with an overload flag, or a packet
+        was lost beyond the retries) the goal passes through unchanged and a rate-limited warning is
+        logged: the guard must never take the control loop down.
+        """
+        try:
+            position = self.bus.read("Present_Position", "gripper", num_retry=self.config.num_read_retries)
+            current = self.bus.read(
+                "Present_Current", "gripper", normalize=False, num_retry=self.config.num_read_retries
+            )
+        except (RuntimeError, ConnectionError) as e:
+            now = time.perf_counter()
+            if now - self._gripper_guard_last_warning >= 3.0:
+                self._gripper_guard_last_warning = now
+                logger.warning(f"{self} gripper guard: could not read gripper, passing goal through: {e}")
+            return goal
+        return self.gripper_guard.step(time.perf_counter(), goal, position, current)
 
     @check_if_not_connected
     def disconnect(self):

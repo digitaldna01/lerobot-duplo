@@ -74,6 +74,10 @@ class DatasetRecordConfig:
     # Skip appending the date-time tag to repo_id, keeping the user-provided name as-is
     # (e.g. self-managed versioned names intended for a later `lerobot-edit-dataset merge`).
     no_stamp: bool = False
+    # Local patch 7: also store the teleoperator's action (before the robot clipped or guarded it) as the
+    # extra float feature `teleop_action`, with the same names as `action`. Diagnostic only; policies
+    # ignore this key. Since patch 7 the `action` feature is the action actually sent to the robot.
+    save_teleop_action: bool = False
 
     def stamp_repo_id(self) -> None:
         """Append a date-time tag to ``repo_id`` so each recording session gets a unique name.

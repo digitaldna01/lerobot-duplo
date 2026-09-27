@@ -1,6 +1,6 @@
 # 데스크톱 셋업 (clone → 바로 작업)
 
-이 레포는 **lerobot v0.6.1 + 로컬 패치 5개 + `duplo/` 프로젝트 폴더**다. 계획서 C3이 지정한 대로 최신 버전으로 시작한다.
+이 레포는 **lerobot v0.6.1 + 로컬 패치 7개 + `duplo/` 프로젝트 폴더**다. 계획서 C3이 지정한 대로 최신 버전으로 시작한다.
 
 ## 안 따라오는 것 두 가지
 
@@ -38,7 +38,7 @@ nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 
 ### 패치 확인
 
-로컬 패치 다섯 개가 적용되어 있어야 한다 (3·4·5번은 §5 참고).
+로컬 패치 일곱 개가 적용되어 있어야 한다 (3~7번은 §5 참고).
 
 1. 종료 시 토크 해제: 한 모터가 에러 플래그를 달고 있어도 나머지 모터의 토크를 계속 끈다.
 2. 쓰기 재시도: 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 하나가 유실되면(usbipd 경유에서 캘리브레이션 중 2회 관찰) 재시도 0회인 쓰기 경로가 그대로 중단되던 문제.
@@ -48,7 +48,9 @@ grep -c "could not disable torque" src/lerobot/motors/motors_bus.py     # 1 이�
 grep -c "default_num_write_retries" src/lerobot/motors/motors_bus.py    # 5 이어야 함
 grep -c "_RerunLogWorker" src/lerobot/utils/rerun_visualization.py       # 3 이어야 함 (패치 4)
 grep -c "_apply_v4l2_controls" src/lerobot/cameras/opencv/camera_opencv.py # 2 이어야 함 (패치 5)
-uv run pytest tests/motors tests/utils/test_rerun_visualization.py tests/cameras/test_opencv.py -q   # 회귀 테스트 포함 (138 passed, 4 skipped)
+grep -c "gripper_guard" src/lerobot/robots/so_follower/so_follower.py        # 9 이어야 함 (패치 6)
+grep -c "TELEOP_ACTION" src/lerobot/scripts/lerobot_record.py                # 4 이어야 함 (패치 7)
+uv run pytest tests/motors tests/utils/test_rerun_visualization.py tests/cameras/test_opencv.py tests/robots/test_so_follower_gripper_guard.py tests/test_control_robot.py -q   # 회귀 테스트 포함 (161 passed, 4 skipped)
 ```
 
 ## 3. 시리얼 / 카메라 경로 고정 (계획서 C15)
@@ -154,7 +156,7 @@ uv run lerobot-teleoperate \
 
 **녹화 시 노출·화이트밸런스 고정.** 카메라 자동 노출은 팔이 들어올 때마다 밝기를 바꾸고, 어두우면 노출을 40 ms 까지 늘려 **fps 가 24~25 로 떨어진다** (2026-09-23 실측: 자동 = 40~44 ms 간격, 수동 12 ms = 32 ms 간격). `armconfig.CAMERA_CONTROLS` (카메라별: top 노출 250 / 자동 WB, wrist 노출 200 / 수동 WB 4550, 60 Hz; 2026-09-27 조명 기준) 는 `cameras_json()` 이 `v4l2_controls` 로 카메라 JSON 에 넣고, 로컬 패치 5 가 첫 프레임 직후에 카메라에 보낸다 — **열기 전에 v4l2-ctl 로 걸면 이 모듈은 스트림 시작 때 자동 노출로 되돌아가므로 소용없다** (드라이버는 '수동/120' 이라고 답하지만 센서는 자동으로 돈다). 조명을 바꿨으면 `uv run python duplo/tools/camera_tune.py top wrist` 로 값을 다시 잡아 `CAMERA_CONTROLS` 에 옮긴다. top 유닛은 수동 WB 가 열 때마다 밀리는 고장이라 자동 WB 로 둔다 (hardware-notes "카메라" 참고; 미리보기에서 청록/자주색이면 그 증상). 카메라를 뺐다 꽂으면 초기화된다. **조명을 바꾸면 값을 다시 잡아야 한다** — 2026-09-20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 전부 하얗게 날아간 적 있음. 조명(위치·밝기·색온도)은 캘리브레이션 이후 고정.
 
-**녹화 옵션 주의 (0.6.1).** `--dataset.video_encoding_batch_size` 를 1 보다 크게 주면 Esc 나 종료 시 `_meta.episodes` 가 None 이라 죽는다(에피소드 메타를 메모리에 모아 두는데 배치 인코더는 디스크에 있다고 가정). 기본값 1 을 쓰고, 인코더가 루프를 느리게 하면 `--dataset.encoder_threads=2`. `--dataset.no_stamp=true` 로 이름에 타임스탬프가 붙지 않게 한다. 같은 이름 폴더가 있으면 `FileExistsError` — 이어 녹화는 `--resume=true`, 새로 하려면 `rm -rf ~/.cache/huggingface/lerobot/<repo_id>`. 정책 실행·평가 녹화는 `lerobot-record` 가 아니라 **`lerobot-rollout --strategy.type=episodic --policy.path=...`** 이고 데이터셋 이름은 `rollout_` 로 시작해야 한다.
+**녹화 옵션 주의 (0.6.1).** `--dataset.video_encoding_batch_size` 를 1 보다 크게 주면 Esc 나 종료 시 `_meta.episodes` 가 None 이라 죽는다(에피소드 메타를 메모리에 모아 두는데 배치 인코더는 디스크에 있다고 가정). 기본값 1 을 쓰고, 인코더가 루프를 느리게 하면 `--dataset.encoder_threads=2`. `--dataset.no_stamp=true` 로 이름에 타임스탬프가 붙지 않게 한다. 같은 이름 폴더가 있으면 `FileExistsError` — 이어 녹화는 `--resume=true`, 새로 하려면 `rm -rf ~/.cache/huggingface/lerobot/<repo_id>`. 정책 실행·평가 녹화는 `lerobot-record` 가 아니라 **`lerobot-rollout --strategy.type=episodic --policy.path=...`** 이고 데이터셋 이름은 `rollout_` 로 시작해야 한다. 정식 녹화 명령은 `python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig; print(armconfig.record_command('duplo/<이름>'))"` 가 출력한다 (그리퍼 가드 + `save_teleop_action` 포함, 패치 6·7 참고).
 
 **로컬 패치 3 (`lerobot_record.py`)**: "Record loop is running slower" 경고를 3초에 한 줄로 제한. 원래는 느린 루프마다 찍혀서 에피소드/리셋 안내가 안 보였다. 2026-09-27 추가: 리셋 구간의 `record_loop` 호출이 `display_compressed_images` 를 빠뜨리던 것을 고침 (옵션이 켜져 있으면 리셋 구간만 원본으로 가던 불일치).
 
@@ -162,11 +164,17 @@ uv run lerobot-teleoperate \
 
 **로컬 패치 5 (`camera_opencv.py`, `configuration_opencv.py`)**: `OpenCVCameraConfig.v4l2_controls` (dict) 를 받아 `connect()` 가 읽기 스레드의 첫 프레임을 확인한 뒤 `v4l2-ctl --set-ctrl=...` 로 컨트롤 하나씩 dict 순서대로 보낸다 (한 번에 보내면 카메라가 받는 순서가 정해지지 않아 자동 WB 를 끄기 전에 색온도가 적용되는 식으로 무시된다). 값이 list 면 순차 전송 (`{"white_balance_temperature": [4000, 4100]}`). JYU2C 는 스트림 시작 때 노출을 자동으로 되돌리므로 그 뒤에 보내야 센서에 적용된다. 리눅스 전용, v4l2-ctl 없거나 실패하면 경고만. 회귀 테스트: `tests/cameras/test_opencv.py` 의 "Local patch" 절.
 
+**로컬 패치 6 (`so_follower/gripper_guard.py`, `config_so_follower.py`, `so_follower.py`) — 그리퍼 접촉 가드.** 팔로워 그리퍼가 브릭에 막힌 채 리더가 계속 닫으라고 하면 위치 오차 × P 게인만큼 밀다가 약 2 초 뒤 서보 과부하 보호가 걸린다 (2026-09-27 실측: 오차 2.7 % 가 2.0 s → 발동, 1.5 % 는 5.7 s 도 무사; hardware-notes §6.2). `SOFollowerConfig.gripper_guard` (기본 `enabled=False`, 업스트림 동작 불변) 를 켜면 `send_action` 이 매 호출 그리퍼의 `Present_Position`·`Present_Current` 를 읽고(단일 읽기 2 회, 약 2.4 ms), "목표보다 `min_error` 1.5 % 이상 덜 닫힌 위치가 `contact_seconds` 0.15 s 동안 `stall_tolerance` 0.5 % 이내로 정체 + 전류 ≥ `contact_current` 15" 를 접촉으로 판정한 뒤 목표를 접촉 위치 − `hold_margin` 0.8 % 아래로 내리지 않는다. 리더가 접촉 위치 위로 열리면 즉시 해제. 다른 관절은 손대지 않고, 그리퍼를 읽을 수 없으면(에러 플래그 등) 3 초에 한 번 경고만 내고 그 프레임은 그대로 통과시킨다. 값은 `armconfig.GRIPPER_GUARD` 한 곳에서 관리하고 `teleop_command()`·`record_command()`·`teleop_log.py`·`teleop_practice.py` 가 전부 이걸 쓴다. rollout 도 같은 `send_action` 을 타므로 정책 실행에도 적용된다. 회귀 테스트: `tests/robots/test_so_follower_gripper_guard.py`.
+
+**로컬 패치 7 (`lerobot_record.py`, `configs/dataset.py`, `utils/constants.py`) — 녹화 action = 실제 전송 목표.** 업스트림은 주석과 달리 로봇이 바꾸기 전의 텔레옵 값을 `action` 으로 저장했다. 패치 7 은 `send_action()` 반환값(가드·`max_relative_target` 적용 후)을 저장한다. 데이터셋 action 의 의미가 "리더 위치" 에서 "팔로워에 보낸 목표" 로 바뀌므로 **패치 7 이전 데이터셋(`duplo/stage0_practice`)과 섞지 않는다.** `--dataset.save_teleop_action=true` 를 주면 텔레옵 원입력이 `teleop_action` 피처(action 과 같은 이름 목록)로 따로 남는다. 이름이 `observation`/`action` 으로 시작하지 않아 정책은 무시하고 진단에만 쓴다. `record_command()` 가 기본으로 붙인다. 회귀 테스트: `tests/test_control_robot.py` 의 patch 7 테스트 2 개.
+
 **로컬 패치 4 (`rerun_visualization.py`, `lerobot_teleoperate.py`)**: rerun 로깅이 제어 루프를 절대 막지 못하게 함. `init_rerun` 이 백그라운드 스레드를 띄우고 `log_rerun_data` 는 최신 프레임 하나만 넘기고 즉시 반환한다(밀리면 이전 프레임 폐기). `shutdown_rerun` 은 SDK 의 최종 flush 를 3초 타임아웃으로 감싸고, 막혀 있으면 rerun 이 등록한 atexit flush 도 해제해 프로세스가 종료되게 한다. `lerobot-teleoperate` 의 종료 순서도 팔 토크 해제 → 시각화 종료로 바꿨다(원래는 반대라 flush 가 막히면 토크가 안 풀렸다). 회귀 테스트: `tests/utils/test_rerun_visualization.py` 의 "Local patch" 절. 동기 로깅으로 되돌리려면 `init_rerun(background=False)`.
 
 ## 6. Stage 0 종료 게이트
 
 전원을 내렸다 켜고, 이 문서만 보고 텔레옵과 카메라 녹화까지 15분 안에 도달하면 통과다. 도달 시간과 막힌 지점을 기록해 이 문서를 고친다.
+
+**2026-09-27 통과: 12 분** (장치 전원 사이클 17:32 → 팔 식별 1 분 → 텔레옵 + 카메라 2 대 17:35 → 녹화 5 에피소드 종료 17:44:15, 막힌 곳 없음). 기록은 [notes/native-ubuntu-checklist.md](notes/native-ubuntu-checklist.md) §3.4. 시작 절차 요약: 전원 on → `identify_arms.py` → `armconfig.teleop_command('top','wrist')` → `armconfig.record_command('duplo/<이름>')`.
 
 ---
 

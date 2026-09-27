@@ -77,6 +77,38 @@ POSITION_P_COEFFICIENT = int(os.getenv("DUPLO_P_GAIN", "24"))
 # 모터 이름은 SO-101 표준 순서 (ID 1..6)
 MOTORS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"]
 
+# --- 그리퍼 접촉 가드 (로컬 패치 6, 2026-09-27) ---------------------------------------------
+# 팔로워 그리퍼가 브릭에 막힌 채 리더가 계속 닫으라고 하면 위치 오차 × P 게인만큼 밀다가 약 2 초 뒤
+# 서보 과부하 보호가 걸린다 (실측: 오차 2.7 % 가 2.0 s → 발동, 1.5 % 는 5.7 s 도 무사). 가드는 "목표보다
+# 1.5 % 이상 덜 닫힌 위치가 0.15 s 동안 0.5 % 이내로 정체 + 전류 ≥ 15" 를 접촉으로 보고, 그 뒤로는 목표를
+# 접촉 위치 − 0.8 % 아래로 내리지 않는다. 리더가 접촉 위치 위로 열리면 즉시 해제. 값은 trial4 실측
+# (notes/gripper-guard-trial.md). 텔레옵·녹화·rollout 전부 같은 send_action 을 타므로 한 곳에서 켠다.
+# 단위: 그리퍼는 0~100 % (RANGE_0_100), 전류는 Present_Current raw.
+GRIPPER_GUARD: dict[str, Any] = {
+    "enabled": True,
+    "min_error": 1.5,
+    "contact_seconds": 0.15,
+    "stall_tolerance": 0.5,
+    "contact_current": 15,
+    "hold_margin": 0.8,
+}
+
+
+def gripper_guard_config():
+    """SO101FollowerConfig(gripper_guard=...) 에 넣을 객체. lerobot import 는 호출 시점에만."""
+    from lerobot.robots.so_follower import GripperContactGuardConfig
+
+    return GripperContactGuardConfig(**GRIPPER_GUARD)
+
+
+def gripper_guard_args() -> str:
+    """lerobot-teleoperate / lerobot-record 의 --robot.gripper_guard.* 인자."""
+    return " ".join(
+        f"--robot.gripper_guard.{k}={str(v).lower() if isinstance(v, bool) else v}"
+        for k, v in GRIPPER_GUARD.items()
+    )
+
+
 # --- 카메라 ---------------------------------------------------------------
 # JoyandAI JYU2C-2083. udev 링크는 notes/99-duplo.rules (시리얼 기준).
 # fourcc 는 반드시 MJPG: 이 모듈의 USB 전송 단위가 1020 B 라 YUYV 640x480 30 fps(18 MB/s)가 안 들어간다
@@ -161,18 +193,49 @@ def cameras_json(*names: str) -> str:
     return json.dumps({n: CAMERAS[n] for n in names})
 
 
-def teleop_command(*cameras: str) -> str:
-    """검증용 단일 팔 텔레옵 명령. 카메라 이름을 주면 --robot.cameras 와 rerun 표시를 붙인다."""
-    cmd = (
-        "lerobot-teleoperate \\\n"
+def _robot_teleop_args() -> str:
+    return (
         f"  --robot.type={ROBOT_TYPE} --robot.port={FOLLOWER_PORT} --robot.id={FOLLOWER_ID} \\\n"
         f"  --robot.position_p_coefficient={POSITION_P_COEFFICIENT} \\\n"
+        f"  {gripper_guard_args()} \\\n"
         f"  --teleop.type={TELEOP_TYPE} --teleop.port={LEADER_PORT} --teleop.id={LEADER_ID}"
     )
+
+
+def teleop_command(*cameras: str) -> str:
+    """검증용 단일 팔 텔레옵 명령 (그리퍼 가드 포함). 카메라 이름을 주면 --robot.cameras 와 rerun 표시를 붙인다."""
+    cmd = "lerobot-teleoperate \\\n" + _robot_teleop_args()
     if cameras:
         # --display_compressed_images 는 쓰지 않는다: rerun 뷰어 0.32+ 가 JPEG 디코드에서 멈춘다 (2026-09-27 실측,
         # 0.31.1 은 정상). 원본(raw)은 뷰어가 1 GiB 넘으면 "Dropping the oldest" 안내를 내지만 무해하다.
         cmd += f" \\\n  --robot.cameras='{cameras_json(*cameras)}' \\\n  --display_data=true"
+    return cmd
+
+
+def record_command(
+    repo_id: str,
+    *cameras: str,
+    task: str = "Pick up the Duplo brick and press it onto the baseplate.",
+    num_episodes: int = 5,
+    episode_time_s: int = 30,
+    reset_time_s: int = 10,
+    display: bool = True,
+) -> str:
+    """녹화 명령 (그리퍼 가드 + 로컬 패치 7 의 teleop_action 진단 피처). 기본은 카메라 2 대.
+
+    데이터셋의 action 은 팔로워에 실제 보낸 목표 (패치 7). 리더 원입력은 teleop_action 에 따로 남는다.
+    같은 이름 폴더가 있으면 FileExistsError — 이어 녹화는 --resume=true 를 덧붙인다."""
+    cams = cameras or ("top", "wrist")
+    cmd = (
+        "lerobot-record \\\n" + _robot_teleop_args() + f" \\\n"
+        f"  --robot.cameras='{cameras_json(*cams)}' \\\n"
+        f"  --dataset.repo_id={repo_id} --dataset.single_task='{task}' \\\n"
+        f"  --dataset.fps={CAMERA_KW['fps']} --dataset.num_episodes={num_episodes} "
+        f"--dataset.episode_time_s={episode_time_s} --dataset.reset_time_s={reset_time_s} \\\n"
+        "  --dataset.no_stamp=true --dataset.push_to_hub=false --dataset.save_teleop_action=true"
+    )
+    if display:
+        cmd += " \\\n  --display_data=true"
     return cmd
 
 

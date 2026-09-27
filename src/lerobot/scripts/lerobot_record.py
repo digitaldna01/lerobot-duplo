@@ -151,7 +151,7 @@ from lerobot.teleoperators import (  # noqa: F401
     unitree_g1,
 )
 from lerobot.teleoperators.keyboard import KeyboardTeleop
-from lerobot.utils.constants import ACTION, OBS_STR
+from lerobot.utils.constants import ACTION, OBS_STR, TELEOP_ACTION
 from lerobot.utils.feature_utils import build_dataset_frame, combine_feature_dicts
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.keyboard_input import init_keyboard_listener
@@ -329,16 +329,19 @@ def record_loop(
                 )
             continue
 
-        # Send action to robot
-        # Action can eventually be clipped using `max_relative_target`,
-        # so action actually sent is saved in the dataset. action = postprocessor.process(action)
-        # TODO(steven, pepijn, adil): we should use a pipeline step to clip the action, so the sent action is the action that we input to the robot.
-        _sent_action = robot.send_action(robot_action_to_send)
+        # Send action to robot. The robot may change the action (`max_relative_target`, the gripper
+        # contact guard of local patch 6) and returns what it actually sent.
+        sent_action = robot.send_action(robot_action_to_send)
 
         # Write to dataset
+        # Local patch 7: the `action` feature is the action actually sent to the robot (upstream stored
+        # the teleop action before the robot changed it, despite the comment saying otherwise). The
+        # untouched teleop action is kept in the optional `teleop_action` feature for diagnostics.
         if dataset is not None:
-            action_frame = build_dataset_frame(dataset.features, action_values, prefix=ACTION)
+            action_frame = build_dataset_frame(dataset.features, sent_action, prefix=ACTION)
             frame = {**observation_frame, **action_frame, "task": single_task}
+            if TELEOP_ACTION in dataset.features:
+                frame.update(build_dataset_frame(dataset.features, action_values, prefix=TELEOP_ACTION))
             dataset.add_frame(frame)
 
         if display_data:
@@ -417,6 +420,10 @@ def record(
             use_videos=cfg.dataset.video,
         ),
     )
+
+    # Local patch 7: optional diagnostic copy of the teleop action, same layout as `action`.
+    if cfg.dataset.save_teleop_action and ACTION in dataset_features:
+        dataset_features[TELEOP_ACTION] = dict(dataset_features[ACTION])
 
     dataset = None
     listener = None

@@ -31,6 +31,9 @@ OBS_LANGUAGE_SUBTASK_TOKENS = OBS_LANGUAGE_SUBTASK + ".tokens"
 OBS_LANGUAGE_SUBTASK_ATTENTION_MASK = OBS_LANGUAGE_SUBTASK + ".attention_mask"
 
 ACTION = "action"
+# Local patch 7: optional per-frame copy of the teleoperator input before the robot changed it.
+# Not prefixed with "action"/"observation" on purpose: policies ignore it (dataset_to_policy_features).
+TELEOP_ACTION = "teleop_action"
 ACTION_PREFIX = ACTION + "."
 ACTION_TOKENS = ACTION + ".tokens"
 ACTION_TOKEN_MASK = ACTION + ".token_mask"

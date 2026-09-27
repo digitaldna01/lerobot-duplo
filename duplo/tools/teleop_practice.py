@@ -143,6 +143,7 @@ def main() -> int:
                 id=fa.name,
                 port=fa.port,
                 position_p_coefficient=cfg.POSITION_P_COEFFICIENT,
+                gripper_guard=cfg.gripper_guard_config(),
                 cameras=cameras if i == 0 else {},
             )
         )
