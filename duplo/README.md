@@ -17,7 +17,7 @@ SO-101 + LeRobot로 DUPLO 구조물을 조립하는 프로젝트. 게이트 기�
 
 ## 현재 위치 (2026-10-03)
 
-Stage 0 종료, **Stage 1 게이트 통과(100/100)**, 첫 ACT 정책 rollout 7/10. 다음은 Stage 2 본 데이터셋. 자세한 것은 [STATUS.md](STATUS.md).
+Stage 0 종료, **Stage 1 게이트 통과(100/100)**, 탐색용 ACT 정책(ensembling) rollout 6/7. 지금은 **Stage 2 (사용자 정의): 파랑 고정, 노랑 위치 6 곳 × 4 방향** — `stage2_pick` 95 에피소드 녹화, ACT 학습 중. 자세한 것은 [STATUS.md](STATUS.md).
 
 ## 이 레포의 구성
 
@@ -51,20 +51,22 @@ Stage 0 종료, **Stage 1 게이트 통과(100/100)**, 첫 ACT 정책 rollout 7/
 
 포트·id·카메라·가드·명령 생성은 **[tools/armconfig.py](tools/armconfig.py) 한 파일**에만 있다. 기계가 바뀌면 여기만 고친다 (환경변수 `DUPLO_LEADER`, `DUPLO_FOLLOWER`, `DUPLO_P_GAIN` 등으로 일시 덮어쓰기 가능).
 
-| 파일                                         | 하는 일                                                                                                 | 팔이 움직이나 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------- |
-| `armconfig.py`                               | 설정 단일 출처 + `teleop_command`, `record_command`, `train_command`, `rollout_command`, `cameras_json` | —             |
-| `identify_arms.py`                           | 팔 4개 시리얼·전압·캘리브레이션·udev 링크 대조, 빠진 팔의 캘리브레이션 명령 출력                        | 아니오        |
-| `release_arms.py`                            | 팔로워 토크 강제 해제 + 에러 플래그 클리어 + 모터 온도표                                                | 아니오 (풀림) |
-| `motor_latency_bench.py`                     | 모터 통신 지연 분포 (읽기만). 기준값 p99 1.5 ms                                                         | 아니오        |
-| `camera_test.py`                             | 카메라 fps·드롭·프레임 간격 (1~2대 동시)                                                                | 아니오        |
-| `camera_tune.py`                             | 스트리밍 중 노출·WB 스윕 → `CAMERA_CONTROLS` 제안값. `--repeat N` 재현성 검사. 조명 바뀌었을 때만       | 아니오        |
-| `rerun_viewer_check.py`                      | rerun 뷰어가 raw / JPEG 를 소화하는지 판정 (하드웨어 불필요)                                            | 아니오        |
-| `chunk_boundary_report.py`                   | rollout 데이터셋에서 ACT 청크 경계의 목표 튐과 쌓기 시점의 겹침 측정. 여러 데이터셋 비교 가능           | 아니오        |
-| `teleop_log.py`                              | 베이스라인 쌍 텔레옵 30 초를 60 Hz 로 기록 → 추종 오차·지연·전류 통계. CSV 는 `logs/`                   | **예**        |
-| `teleop_practice.py`                         | 연습 텔레옵 + 브라우저 MJPEG 미리보기 (`--camera-only` 는 팔 없이 카메라만)                             | **예**        |
-| `motor_hold_step_test.py`                    | 모터 1개 위치 제어 검증 (유지 → ±20틱), 폭주 시 즉시 토크 차단                                          | **예**        |
-| `gripper_guard.py`, `gripper_guard_trial.py` | 그리퍼 가드 실험판 (정식은 패치 6). `--replay CSV` 는 장치 없음, `--teleop` 은 팔 구동                  | `--teleop` 만 |
+| 파일                                         | 하는 일                                                                                                              | 팔이 움직이나  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `armconfig.py`                               | 설정 단일 출처 + `teleop_command`, `record_command`, `train_command`, `rollout_command`, `cameras_json`              | —              |
+| `identify_arms.py`                           | 팔 4개 시리얼·전압·캘리브레이션·udev 링크 대조, 빠진 팔의 캘리브레이션 명령 출력                                     | 아니오         |
+| `release_arms.py`                            | 팔로워 토크 강제 해제 + 에러 플래그 클리어 + 모터 온도표                                                             | 아니오 (풀림)  |
+| `motor_latency_bench.py`                     | 모터 통신 지연 분포 (읽기만). 기준값 p99 1.5 ms                                                                      | 아니오         |
+| `start_pose_check.py`                        | 팔로워 현재 자세(읽기만)를 학습 데이터 시작 자세 범위와 비교. **rollout 전 필수** (2026-10-03 손목 −94° 로 5/5 실패) | 아니오         |
+| `camera_test.py`                             | 카메라 fps·드롭·프레임 간격 (1~2대 동시)                                                                             | 아니오         |
+| `camera_tune.py`                             | 스트리밍 중 노출·WB 스윕 → `CAMERA_CONTROLS` 제안값. `--repeat N` 재현성 검사. 조명 바뀌었을 때만                    | 아니오         |
+| `rerun_viewer_check.py`                      | rerun 뷰어가 raw / JPEG 를 소화하는지 판정 (하드웨어 불필요)                                                         | 아니오         |
+| `chunk_boundary_report.py`                   | rollout 데이터셋에서 ACT 청크 경계의 목표 튐과 쌓기 시점의 겹침 측정. 여러 데이터셋 비교 가능                        | 아니오         |
+| `press_test.py`                              | Stage 2 수용 범위 rc 측정(C11)과 누르기(C12): `teach` 자세 기록, `press` 시행·전류 기록, `report` rc 집계            | teach·press 예 |
+| `teleop_log.py`                              | 베이스라인 쌍 텔레옵 30 초를 60 Hz 로 기록 → 추종 오차·지연·전류 통계. CSV 는 `logs/`                                | **예**         |
+| `teleop_practice.py`                         | 연습 텔레옵 + 브라우저 MJPEG 미리보기 (`--camera-only` 는 팔 없이 카메라만)                                          | **예**         |
+| `motor_hold_step_test.py`                    | 모터 1개 위치 제어 검증 (유지 → ±20틱), 폭주 시 즉시 토크 차단                                                       | **예**         |
+| `gripper_guard.py`, `gripper_guard_trial.py` | 그리퍼 가드 실험판 (정식은 패치 6). `--replay CSV` 는 장치 없음, `--teleop` 은 팔 구동                               | `--teleop` 만  |
 
 ## 운영 규칙
 

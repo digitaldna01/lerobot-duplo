@@ -101,7 +101,7 @@ uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig
 
 ## "패드 어디서든 집기" 로 넘어가기 전에
 
-계획서 Stage 2 가 그 방향이고, C14 사이드카에 이미 "pickup cell" 칸이 있다. 먼저 할 것:
+계획서 v1.2 의 Stage 3 Dataset B·C 와 Stage 6 이 그 방향이고 (2026-10-03 정정: 처음에 Stage 2 로 잘못 적었다. Stage 2 는 삽입 루틴), C14 사이드카에 이미 "pickup cell" 칸이 있다. 먼저 할 것:
 
 1. 위 A/B 로 고정 위치 기준선을 확정한다. 위치를 다양하게 하면 성공률은 보통 떨어지므로, 떨림·삽입 문제를 먼저 정리해야 나중에 떨어진 원인을 구분할 수 있다.
 2. C14 결과 사이드카(`episodes_meta.csv`): 에피소드마다 집은 칸, 놓은 칸, 결과, 실패 코드.

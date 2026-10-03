@@ -29,6 +29,7 @@ ARM_TOOLS = {
     "teleop_practice.py": "--camera-only",
     "motor_hold_step_test.py": None,
     "gripper_guard_trial.py": "--replay",
+    "press_test.py": "report",
 }
 WRAPPERS = {
     "uv",

@@ -10,6 +10,7 @@
       "Bash(uv run mypy *)",
       "Bash(uv run python duplo/tools/identify_arms.py *)",
       "Bash(uv run python duplo/tools/motor_latency_bench.py *)",
+      "Bash(uv run python duplo/tools/start_pose_check.py *)",
       "Bash(uv run python duplo/tools/camera_test.py *)",
       "Bash(uv run python duplo/tools/camera_tune.py *)",
       "Bash(uv run python duplo/tools/rerun_viewer_check.py *)",

@@ -253,13 +253,18 @@ def record_command(
 TRAIN_OUTPUT_ROOT = "duplo/outputs/train"  # git-ignored (outputs/). 체크포인트 2~3 GB/런
 
 
-def train_command(repo_id: str, job_name: str, steps: int = 50000, policy: str = "act") -> str:
+def train_command(
+    repo_id: str, job_name: str, steps: int = 50000, policy: str = "act", episodes: list[int] | None = None
+) -> str:
     """학습 명령 (2026-09-27 act_stage1_100ep_50k 와 같은 설정: batch 8, 10k 마다 저장, wandb 끔).
-    학습은 팔을 움직이지 않으므로 백그라운드로 돌리고 로그는 출력 폴더 옆 .log 에 남긴다."""
+    학습은 팔을 움직이지 않으므로 백그라운드로 돌리고 로그는 출력 폴더 옆 .log 에 남긴다.
+    episodes: 학습에 쓸 에피소드만 (C14 사이드카의 accept=y, `episodes_meta.accepted_episodes`). None 이면 전부."""
     out = f"{TRAIN_OUTPUT_ROOT}/{job_name}"
+    eps = f"  --dataset.episodes='[{','.join(map(str, episodes))}]' \\\n" if episodes is not None else ""
     return (
         "lerobot-train \\\n"
         f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
+        f"{eps}"
         f"  --policy.type={policy} --policy.device=cuda --policy.push_to_hub=false \\\n"
         f"  --output_dir={out} --job_name={job_name} \\\n"
         f"  --batch_size=8 --steps={steps} --save_freq={min(10000, steps)} --log_freq=500 \\\n"

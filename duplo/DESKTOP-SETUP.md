@@ -106,7 +106,7 @@ uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig
 #   3) 녹화. 같은 데이터셋에 이어 붙일 땐 출력 명령 끝에 --resume=true
 ```
 
-녹화 중 키: `→` 에피소드 저장 후 다음, `←` 버리고 다시, `Esc` 저장 후 종료. 실패 에피소드는 즉시 `←`, 성공 직후 `→`. 손은 프레임 밖, 리셋 때 리더·팔로워 자세를 맞춘다. **50 에피소드마다 5 분 쉬고 온도 확인** (계획서 C16, `release_arms.py` 표).
+녹화 중 키: `→` 에피소드 저장 후 다음, `←` 버리고 다시, `Esc` 저장 후 종료. 실패 에피소드는 즉시 `←`. 성공하면 팔을 접힌 자세로 돌려 **약 2 초 가만히 둔 뒤** `→` (2026-10-03 부터. 정책이 "끝난 장면에서는 멈춘다"를 배우게 한다; 이전 시연은 끝 정지 평균 0.28 s 라 rollout 이 과제 뒤 계속 움직였다, STATUS.md 결정된 것). 손은 프레임 밖, 리셋 때 리더·팔로워 자세를 맞춘다. **50 에피소드마다 5 분 쉬고 온도 확인** (계획서 C16, `release_arms.py` 표).
 
 학습과 정책 실행:
 
@@ -115,6 +115,7 @@ uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig
 #   학습은 팔을 안 움직인다. 백그라운드로 돌리고 duplo/outputs/train/<이름>.log 를 본다 (50k 스텝 ≈ 2 h, RTX 3080)
 uv run python -c "import sys; sys.path.insert(0,'duplo/tools'); import armconfig as a; print(a.rollout_command('duplo/outputs/train/<이름>/checkpoints/last/pretrained_model', 'duplo/rollout_<이름>'))"
 #   정책 실행은 lerobot-record 가 아니라 lerobot-rollout, 데이터셋 이름은 rollout_ 로 시작
+#   rollout 직전: uv run python duplo/tools/start_pose_check.py  (종료 코드 1 이면 팔로워를 손으로 학습 시작 자세로 맞추고 다시)
 ```
 
 ## 8. 주의와 문제 해결
