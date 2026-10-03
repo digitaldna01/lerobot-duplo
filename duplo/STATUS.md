@@ -5,20 +5,21 @@
 ## 지금
 
 - **Stage 0 종료 (2026-09-27), Stage 1 게이트 통과 (100/100 삽입, 2026-09-27).** 다음은 **Stage 2 본 데이터셋**.
-- 첫 정책: ACT 50k 스텝 / `stage1_trial` 100 에피소드 → rollout 10 회 중 성공 7, 절반 1, 실패 2. 실패는 전부 삽입 미완(I), 잡기는 10/10.
+- 첫 정책: ACT 50k 스텝 / `stage1_trial` 100 에피소드 → 청크 실행 rollout 15 회 중 성공 11, 절반 1, 실패 3. 잡기 실패 없음, 확인된 실패는 삽입 미완(I).
 - Stage 2 전에 정할 것: 데이터셋 규모(150 vs 300), 그리퍼 가드 전류 기준(15 → 10?), rollout 에 실제 전송 목표 저장(패치 7 확장), C14 결과 사이드카 (아래 "결정 필요").
-- **다음 실기 (2026-10-03 결정): temporal ensembling A/B rollout 10 회.** 쌓는 순간의 떨림이 ACT 청크 경계(3.3 s 마다 목표 튐)와 10 회 중 9 회 겹친다 → [notes/act-chunk-boundary-analysis.md](notes/act-chunk-boundary-analysis.md). 재학습 없음, `rollout_command(..., temporal_ensemble=True)`.
+- **ACT rollout 은 temporal ensembling 이 기본 (2026-10-03 A/B).** 청크 경계 튐 배율 6.6 → 0.8 배, 쌓는 순간 떨림 크게 줄어듦, 7 회 중 6 성공 → [notes/act-chunk-boundary-analysis.md](notes/act-chunk-boundary-analysis.md). rollout 은 놓고 팔이 돌아오면 → 로 끝낸다.
 - 병렬 작업: C14 `episodes_meta.csv` 사이드카(패드 여러 위치로 넓히기 전 필수), C12 프레스 프리미티브 골격, 결함 1(왼쪽 리더) 30 분 검증, top 카메라 교체 여부.
 
 ## 데이터셋·체크포인트 (Git 밖)
 
-| 이름                       | 위치                                                         | 내용                                                                                                      |
-| -------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `duplo/stage1_trial`       | `~/.cache/huggingface/lerobot/duplo/stage1_trial`            | 100 에피소드 68326 프레임, 패치 6·7 스키마 (`teleop_action` 포함). Stage 1 게이트 녹화이자 첫 학습 데이터 |
-| `duplo/stage0_baseline`    | `~/.cache/huggingface/lerobot/duplo/stage0_baseline`         | 5 에피소드, Stage 0 게이트 녹화                                                                           |
-| `duplo/rollout_act100_50k` | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k`      | 정책 rollout 10 회. action 은 가드 적용 **전** 정책 출력                                                  |
-| `act_stage1_100ep_50k`     | `duplo/outputs/train/act_stage1_100ep_50k/checkpoints/last/` | rollout 에 쓴 체크포인트 (2.9 GB). `act_stage1_50ep`·`act_stage1_100ep` 은 5k 스텝 기준선                 |
-| 텔레옵·가드 로그           | `duplo/logs/*.csv`                                           | `teleop_log.py`, 가드 실험 CSV (trial2 = 실제 과부하 1 회)                                                |
+| 이름                          | 위치                                                         | 내용                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `duplo/stage1_trial`          | `~/.cache/huggingface/lerobot/duplo/stage1_trial`            | 100 에피소드 68326 프레임, 패치 6·7 스키마 (`teleop_action` 포함). Stage 1 게이트 녹화이자 첫 학습 데이터             |
+| `duplo/stage0_baseline`       | `~/.cache/huggingface/lerobot/duplo/stage0_baseline`         | 5 에피소드, Stage 0 게이트 녹화                                                                                       |
+| `duplo/rollout_act100_50k`    | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k`      | 정책 rollout (청크 실행, ensembling 없음). 15 에피소드: 성공 11, 절반 1, 실패 3. action 은 가드 적용 **전** 정책 출력 |
+| `duplo/rollout_act100_50k_te` | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k_te`   | 같은 체크포인트 + temporal ensembling, 7 에피소드 (2026-10-03 A/B)                                                    |
+| `act_stage1_100ep_50k`        | `duplo/outputs/train/act_stage1_100ep_50k/checkpoints/last/` | rollout 에 쓴 체크포인트 (2.9 GB). `act_stage1_50ep`·`act_stage1_100ep` 은 5k 스텝 기준선                             |
+| 텔레옵·가드 로그              | `duplo/logs/*.csv`                                           | `teleop_log.py`, 가드 실험 CSV (trial2 = 실제 과부하 1 회)                                                            |
 
 `duplo/stage0_practice` 는 패치 7 이전 action 의미라 폐기했다. 데이터셋은 지우기 전에 이 표를 고친다.
 
@@ -89,10 +90,11 @@ record → train → rollout 을 이 머신에서 끝까지 돌렸다. 데이터
 2. ~~그리퍼 보호 정식 통합~~ → 2026-09-27 밤 완료 (로컬 패치 6·7, [notes/gripper-guard-trial.md](notes/gripper-guard-trial.md) §정식 통합). `gripper.current` 는 관측에 넣지 않기로 결정. 실기 확인은 3 번에서.
 3. ~~리부트 게이트~~ → 9/27 17:32~17:44 **12 분 통과**. 베이스라인 `duplo/stage0_baseline` 저장. **Stage 0 종료.**
 4. ~~Stage 1 게이트 트라이얼~~ → **2026-09-27 17:47~19:39 통과: 100/100 삽입 성공** (게이트 95/100). `duplo/stage1_trial` 100 에피소드 68326 프레임(38 분), 25 회씩 4 세션 `--resume`, 세션 사이 5 분 이상 휴식·온도 38~44°C. 프레임 간격 전 구간 33.33 ms, 경고 0. 그리퍼 가드 87/100 에피소드 개입, 과부하 발동 0. 에피소드 평균 길이 23.8 → 26.0 → 21.5 → 19.9 s. 중간 학습: ACT 5000 스텝 50 에피소드 loss 0.374 (`duplo/outputs/train/act_stage1_50ep`), 100 에피소드는 `act_stage1_100ep`.
-5. **첫 정책 실측 (2026-09-27 밤)** — ACT, `stage1_trial` 100 에피소드, 50k 스텝(2 h 8 min, loss 0.405@5k → 0.242@10k → 0.169@20k → 0.132@30k → 0.114@40k → 0.100@50k). 학습 프레임 120 개에서 첫 스텝 예측 오차(평균): shoulder_pan 0.9°, shoulder_lift 3.0°, elbow 2.5°, wrist_flex 1.4°, wrist_roll 1.8°, 그리퍼 0.9 % (5k 스텝 모델의 절반 이하). **rollout 10 회 (`duplo/rollout_act100_50k`, episodic 30 s, 텔레옵 없음, 카메라 2 대): 확실한 삽입 성공 7, 절반 삽입 1 (ep9), 실패 2 (세션 1 에서 1, ep8).** 실패 3 회(ep8, ep9 절반, 세션 1 의 1 회)는 모두 **I(삽입 미완)**: 잡기는 10/10 성공, 정렬·삽입에서 실패. 계획서 C7(끝단 오차 4~9 mm vs 두플로 허용 1~2 mm)이 예측한 그대로이고, C12 프레스 프리미티브와 손목 카메라 활용이 다음 병목. 사용자 구두 보고라 다음 rollout 부터 C14 사이드카에 기록한다. 정책이 그리퍼를 실제 위치보다 5~10 % 더 닫으라고 명령한 프레임이 매 에피소드에 있었고(rollout 데이터셋은 가드 적용 전 정책 출력을 저장), 과부하 발동 0 → 가드가 정책 경로에서도 작동한 것으로 추정(전송 목표는 미저장이라 확정 불가). 체크포인트 `duplo/outputs/train/act_stage1_100ep_50k/checkpoints/{010000..050000,last}` (2.9 GB, Git 밖).
+5. **첫 정책 실측 (2026-09-27 밤)** — ACT, `stage1_trial` 100 에피소드, 50k 스텝(2 h 8 min, loss 0.405@5k → 0.242@10k → 0.169@20k → 0.132@30k → 0.114@40k → 0.100@50k). 학습 프레임 120 개에서 첫 스텝 예측 오차(평균): shoulder_pan 0.9°, shoulder_lift 3.0°, elbow 2.5°, wrist_flex 1.4°, wrist_roll 1.8°, 그리퍼 0.9 % (5k 스텝 모델의 절반 이하). **rollout 10 회 (`duplo/rollout_act100_50k`, episodic 30 s, 텔레옵 없음, 카메라 2 대): 확실한 삽입 성공 7, 절반 삽입 1 (ep9), 실패 2 (세션 1 에서 1, ep8).** 이후 5 회를 같은 데이터셋에 더 돌려 4 성공 1 실패 → **15 회 합계 성공 11, 절반 1, 실패 3** (2026-10-03 사용자 확인, 추가 실패 1 회의 실패 코드는 미기록). 실패 3 회(ep8, ep9 절반, 세션 1 의 1 회)는 모두 **I(삽입 미완)**: 잡기는 10/10 성공, 정렬·삽입에서 실패. 계획서 C7(끝단 오차 4~9 mm vs 두플로 허용 1~2 mm)이 예측한 그대로이고, C12 프레스 프리미티브와 손목 카메라 활용이 다음 병목. 사용자 구두 보고라 다음 rollout 부터 C14 사이드카에 기록한다. 정책이 그리퍼를 실제 위치보다 5~10 % 더 닫으라고 명령한 프레임이 매 에피소드에 있었고(rollout 데이터셋은 가드 적용 전 정책 출력을 저장), 과부하 발동 0 → 가드가 정책 경로에서도 작동한 것으로 추정(전송 목표는 미저장이라 확정 불가). 체크포인트 `duplo/outputs/train/act_stage1_100ep_50k/checkpoints/{010000..050000,last}` (2.9 GB, Git 밖).
 6. 병렬(하드웨어 불필요): C14 `episodes_meta.csv` 사이드카 스키마·기록 툴(rollout 결과 G/I/B 기록용으로 먼저 필요), C12 프레스 프리미티브 골격(`Present_Current` 로깅 포함).
 7. 결함 1 검증 (베이스라인 밖): `DUPLO_LEADER=leader_left` 30 분 연속 텔레옵.
 8. **쌓는 순간 떨림 분석 (2026-10-03, 하드웨어 없음)** — 학습 설정 `chunk_size = n_action_steps = 100`, ensembling 없음 → 정책이 3.3 s 마다 새 청크로 갈아타며 목표가 튄다. rollout 녹화에서 경계 프레임의 팔 `|Δaction|` 이 평소의 6.7 배, 300 프레임 경계가 10 회 중 9 회 놓기 직전 2 s 안에 걸림 (튐 1.7~4.6°). 시점 겹침이지 인과는 아직 모름. 추론 8.7 ms(전·후처리 포함 10.9 ms, p95 16.2 ms)라 매 프레임 질의가 30 Hz 안에 들어감. 과제 뒤(700~800 프레임) 분포 밖 튐 30~68° → rollout 은 과제가 끝나면 → 로 종료. RTC 는 ACT 미지원. 상세·A/B 절차·"패드 어디서든" 선행 조건: [notes/act-chunk-boundary-analysis.md](notes/act-chunk-boundary-analysis.md), 재현: `duplo/tools/chunk_boundary_report.py`.
+9. **temporal ensembling A/B (2026-10-03 오후)** — `duplo/rollout_act100_50k_te`, 같은 체크포인트에 `--policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01` 만 추가. 경계 배율 6.6 → 0.8 배, 놓기 직전 경계 튐 1.7~6.9° → 0.5~1.0°, 사용자 체감 떨림 크게 줄어듦, 놓기 약 2 s 늦어짐. 7 회 중 성공 6, 실패 1 (ep5: 30 s 내내 브릭을 쥔 채 놓지 않음, 2026-10-03 사용자 확인). 8 번째 에피소드 중 사용자가 top 카메라 케이블을 건드려 중단, 다시 꽂은 뒤 두 카메라 29.8 fps·밝기 이전과 같음. → ensembling 을 rollout 기본값으로.
 
 ### 결정된 것
 
@@ -100,14 +102,14 @@ record → train → rollout 을 이 머신에서 끝까지 돌렸다. 데이터
 - 조명·카메라 컨트롤은 9/27 값으로 고정. 바꾸면 이전 데이터와 못 섞는다.
 - 베이스라인 쌍 오른쪽. `use_degrees=True`, P=24.
 - 데이터셋 action = 팔로워에 실제 보낸 목표 (패치 7). `teleop_action` 진단 피처 저장. 관측에 `gripper.current` 없음. 리더 재매핑은 정식 경로에 넣지 않음.
+- ACT rollout 은 temporal ensembling (`n_action_steps=1`, `temporal_ensemble_coeff=0.01`) 이 기본 (2026-10-03, A/B 결과). `armconfig.rollout_command(temporal_ensemble=True)` 기본값. 청크 실행과 비교할 때만 `False`.
 
 ### 결정 필요
 
 - 그리퍼 가드 전류 보조 기준(15): 100 회 중 오차 1.6~2.3 % 가 2~7 s 지속되는데 개입 안 한 구간이 세션마다 1~4 회 (전류 < 15 인 살짝 쥔 상태). 발동은 0 이었지만 trial2 발동 조건(2.67 % × 2 s)과 여유가 0.4 %p. Stage 2 본 데이터셋 전에 10 으로 낮추거나 빼는지 결정 (바꾸면 그 뒤 데이터와 action 의미가 미세하게 달라지므로 데이터셋 경계에서만).
-- Stage 2 본 데이터셋 이름·규모(계획서 Dataset C 150~300). 첫 rollout 7/10 이 기준선. 100 → 150~300 에피소드에서 성공률이 오르는지가 Stage 2 의 질문.
+- Stage 2 본 데이터셋 이름·규모(계획서 Dataset C 150~300). 기준선: 청크 실행 11/15, ensembling 6/7. 100 → 150~300 에피소드에서 성공률이 오르는지가 Stage 2 의 질문.
 - rollout 데이터셋에 실제 전송 목표를 남길지 (지금은 정책 출력만 저장 → 가드 개입을 사후 확정 못 함). 패치 7 을 rollout 전략(sentry/dagger/episodic)까지 확장하는 문제.
 
-- temporal ensembling 을 rollout 기본값으로 올릴지: A/B 10 회에서 떨림이 사라지고 성공률 ≥ 7/10 이면 올린다 (`armconfig.rollout_command` 기본값). 떨어지면 `n_action_steps=25` 를 비교군으로.
-- 패드 여러 위치에서 집기(Stage 2 방향)의 선행 조건: 위 A/B 로 고정 위치 기준선 확정, C14 사이드카, 평가용으로 학습에서 빼 둘 격자 칸, top 카메라 시야·팔 도달 범위 확인.
+- 패드 여러 위치에서 집기(Stage 2 방향)의 선행 조건: 고정 위치 기준선(ensembling, 2026-10-03), C14 사이드카, 평가용으로 학습에서 빼 둘 격자 칸, top 카메라 시야·팔 도달 범위 확인.
 
 - top 카메라 유닛 교체 여부 (수동 WB 결함). 교체하면 `camera_tune.py --repeat 4` 로 재현성 확인 후 수동 WB 전환.

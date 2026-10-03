@@ -275,16 +275,17 @@ def rollout_command(
     episode_time_s: int = 30,
     reset_time_s: int = 15,
     task: str = "Pick up the Duplo brick and press it onto the baseplate.",
-    temporal_ensemble: bool = False,
+    temporal_ensemble: bool = True,
 ) -> str:
     """정책 실행·평가 녹화 (그리퍼 가드 포함, 카메라 2 대). repo_id 는 'duplo/rollout_*' 이어야 한다.
     rollout 데이터셋은 패치 7 밖이라 action 에 가드 적용 전 정책 출력이 남는다 (STATUS.md 결정 필요).
 
-    temporal_ensemble=True: ACT 를 매 프레임 질의하고 겹치는 청크를 가중 평균한다
+    temporal_ensemble=True (기본, 2026-10-03 결정): ACT 를 매 프레임 질의하고 겹치는 청크를 가중 평균한다
     (--policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01, ACT 논문 기본값). 재학습 불필요.
-    끄면 학습 설정대로 100 프레임(3.3 s)마다 새 청크로 갈아타며 그 순간 목표가 튄다
-    (2026-10-03 실측: 경계 |Δaction| 이 평소의 6.7 배, 10 회 중 9 회 쌓기 직전에 걸림.
-    notes/act-chunk-boundary-analysis.md). 매 프레임 추론 비용은 평균 10.9 ms, p95 16.2 ms 로 30 Hz 예산 안."""
+    ACT 전용 플래그라 다른 정책이면 False 로 준다.
+    False 면 학습 설정대로 100 프레임(3.3 s)마다 새 청크로 갈아타며 그 순간 목표가 튄다.
+    2026-10-03 A/B 실측 (notes/act-chunk-boundary-analysis.md): 경계 |Δaction| 배율 6.6 배 → 0.8 배,
+    쌓는 순간 떨림 체감 크게 줄어듦, 놓기는 약 2 s 늦어짐. 매 프레임 추론은 평균 10.9 ms, p95 16.2 ms 로 30 Hz 예산 안."""
     if not repo_id.split("/")[-1].startswith("rollout_"):
         raise ValueError(f"rollout 데이터셋 이름은 rollout_ 로 시작해야 한다: {repo_id}")
     ensemble = (
