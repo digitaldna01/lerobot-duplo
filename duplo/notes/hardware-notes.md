@@ -1,6 +1,6 @@
 # SO-101 하드웨어 메모 (2026-09-27 갱신, 네이티브 Ubuntu · lerobot 0.6.1 기준)
 
-팔·모터·카메라의 **물리적 사실과 이력**을 모아 두는 파일. 셋업 절차는 [../DESKTOP-SETUP.md](../DESKTOP-SETUP.md), Stage 현황은 [stage0-status.md](stage0-status.md), 포트·id·카메라 설정의 **단일 출처는 [../tools/armconfig.py](../tools/armconfig.py)**. 포트나 id가 바뀌면 armconfig.py를 먼저 고치고 이 파일은 이력만 적는다.
+팔·모터·카메라의 **물리적 사실과 이력**을 모아 두는 파일. 셋업 절차는 [../DESKTOP-SETUP.md](../DESKTOP-SETUP.md), Stage 현황은 [../STATUS.md](../STATUS.md), 포트·id·카메라 설정의 **단일 출처는 [../tools/armconfig.py](../tools/armconfig.py)**. 포트나 id가 바뀌면 armconfig.py를 먼저 고치고 이 파일은 이력만 적는다.
 
 맥(lerobot 0.4.0) 시절 내용은 맨 아래 §9로 옮겼다. 그 시절 포트 이름·타입 이름·캘리브레이션 파일은 지금 환경에서 쓰지 않는다.
 
@@ -61,7 +61,7 @@ uv run lerobot-teleoperate \
 - 비상정지 = **팔로워 12V 뽑기**.
 - 정상 Ctrl+C면 토크가 풀린다. 로컬 패치 1(`motors_bus.py` `disconnect()`)이 한 모터에 에러 플래그가 있어도 나머지 모터의 토크를 계속 끄기 때문이다 (원래 0.4.0~0.6.1은 첫 실패에서 멈춰 나머지 팔이 토크를 쥔 채 남았다). 회귀 테스트 `tests/motors/test_feetech.py::test_disconnect_disables_torque_on_remaining_motors_despite_error`.
 - 그래도 팔로워가 토크를 쥔 채 남았으면: `uv run python duplo/tools/release_arms.py` — 에러 플래그와 상관없이 토크를 끄고 모터별 토크/온도/과부하 플래그를 표로 보여주며 플래그를 지운다.
-- `--display_data=true`로 rerun 뷰어를 쓸 때의 주의는 DESKTOP-SETUP.md §5 (로컬 패치 4 이후 뷰어가 없어도 팔이 얼지 않지만, WSL2에서는 CPU 렌더링).
+- `--display_data=true`로 rerun 뷰어를 쓸 때의 주의는 DESKTOP-SETUP.md §8 (로컬 패치 4 이후 뷰어가 멈춰도 팔이 얼지 않는다. `--display_compressed_images` 는 쓰지 않는다).
 
 ## 5. 카메라
 
@@ -71,13 +71,12 @@ uv run lerobot-teleoperate \
 | wrist | JoyandAI JYU2C-2083 | JYU2C-2083-2602060 | `/dev/cam_wrist` | 동일 (두 스트림은 같은 해상도·fps, C9) |
 
 - UVC 1bcf:2281. MJPEG 640×480@30 ~ 1920×1080@30. **`fourcc: MJPG` 필수** — 기본 YUYV로는 프레임을 내놓지 않아 1초 warmup 타임아웃.
-- udev가 시리얼로 링크를 만든다 (`index 0` = 캡처 노드, `index 1`은 메타데이터 노드라 제외). 역할 배정(top=…051, wrist=…060)은 2026-09-20 임시. 마운트에 먼저 다는 쪽이 wrist가 되면 `99-duplo.rules`와 `armconfig.CAMERAS`를 같이 바꾼다.
+- udev가 시리얼로 링크를 만든다 (`index 0` = 캡처 노드, `index 1`은 메타데이터 노드라 제외). 역할 배정(top=…051, wrist=…060)은 9/27 마운트 기준으로 확정. 바꾸면 `99-duplo.rules`와 `armconfig.CAMERAS`를 같이 바꾸고 이전 데이터셋과 섞지 않는다.
 - 노출·화이트밸런스 고정: `armconfig.CAMERA_CONTROLS` — 카메라별 (9/27 현재 조명에서 실측: top 노출 250 = 25 ms / **자동 WB**, wrist 노출 200 = 20 ms / 수동 WB 4550 K, 60 Hz). 이 모듈은 스트림 시작 때 자동 노출로 되돌아가므로 열기 전에 건 값은 무시된다 (9/23 실측; 자동 노출은 어두우면 40 ms 까지 늘어나 24~25 fps). 로컬 패치 5(`OpenCVCameraConfig.v4l2_controls`)가 첫 프레임 직후에 보낸다. `apply_camera_controls`는 스트리밍 중 재적용 용도. 카메라를 뺐다 꽂으면 초기화된다.
 - **조명을 바꾸면 `uv run python duplo/tools/camera_tune.py top wrist`** 로 값을 다시 잡는다 (스트리밍 중 수동 WB 카메라는 2800~6500 스윕 → 중앙 B≈R, 노출 80~250 스윕 → 평균 밝기 ~90·포화 < 5%). 제안값과 전/후 JPG 를 보고 `CAMERA_CONTROLS` 에 옮긴다. 60 Hz 플리커 방지 때문에 실제 노출은 8.3 ms 단위로 반올림된다 (100~160 → 16.7 ms, 180~220 → 25 ms). 250 까지 30 fps. `--repeat 4` 로 새로 열 때마다 B/R 이 재현되는지 본다 (편차 0.1 이하).
 - **top 유닛(JYU2C-2083-2602051)은 수동 WB 가 고장 (9/27 확정)**: 스트림을 열 때마다 WB 게인이 한 칸씩 밀려 누적된다 — 같은 값으로 새로 열 때마다 B/R 3.1 → 3.8 → 4.5 → 7 → 10 → 14 → 23 → 41 → 131 → 190(빨강 0, 화면 전체 청록) → 넘쳐서 0.00(파랑 0, 자주색) → 다시 증가. 세션 첫 화면이 청록이었던 이유. 자동 WB 토글, 같은 값 반복 쓰기, 다른 컨트롤(hue·gamma 등) 쓰기, 색온도 두 번 바꾸기 모두 드리프트를 못 막는다. 한 스트림 안에서 값을 바꾸는 건 결정적이라(2800→X 와 6500→X 가 동일) 스윕 자체는 되지만, 다음에 열면 다른 자리에서 시작한다. **자동 WB 는 열 때마다 B/R 1.30~1.41 로 재현**되므로 top 은 자동 WB 로 둔다 (약간 푸른 톤, 같은 조명·장면이면 일관). wrist 유닛(…2602060)은 수동 WB 4550 이 열 때마다 1.06 으로 정확히 재현된다. USB 경로 탓이 아니다: 두 카메라를 모두 메인보드 직결(1-7, 1-8)로 옮기고 재측정해도 top 만 밀린다 (1.42 → 1.49 → 1.75 → 2.37; wrist 2.33~2.36). 뽑았다 꽂으면(전원 리셋) 누적이 초기화되지만 곧 다시 밀린다. **top 유닛은 교체 후보** — 교체 시 고정 초점·수동 WB 유지·USB 패킷 3072 B 모델로, `camera_tune.py --repeat 4` 로 재현성 확인 후 수동 WB 로 전환. **조명을 바꾸면 다시 잡는다** — 9/20 조명이 바뀐 뒤 고정 노출로 20 에피소드가 하얗게 날아갔다. 조명은 캘리브레이션 후 고정.
-- 단독 카메라 실측 fps는 실행마다 26~33으로 편차가 있다(24.04 WSL2). 녹화 전 `camera_test.py`로 한 번 재고 `Record loop slower` 경고가 잦으면 다시 잰다.
-- **WSL2에서는 2대 동시 불가** (vhci_hcd가 isochronous 스케줄링 미구현). 네이티브 Ubuntu에서 재검증.
-- C270(Windows 쪽 bus 4-2)은 데스크톱용 웹캠이지 로봇 카메라가 아니다.
+- 네이티브 Ubuntu: 두 카메라 모두 **메인보드 USB 포트에 직결** (허브에 팔과 같이 물리면 두 번째 스트림이 `Not enough bandwidth` 로 거부된다, 9/23). 고정 노출이면 둘 다 30.0 fps, 드롭 0. 자동 노출이면 어두울 때 23.8 fps (패치 5 이유). WSL2 시절(2대 동시 불가)은 [../archive/wsl2-to-native/](../archive/wsl2-to-native/).
+- Logitech C270(`/dev/video0`, 046d:0825)은 데스크톱용 웹캠이지 로봇 카메라가 아니다.
 - 배치: 팔로워와 작업 공간이 다 들어오고 리더·조작자는 프레임 밖. 조작자가 보이면 정책이 사람 손을 보고 배울 수 있다.
 
 ## 6. 알려진 결함과 상태
@@ -87,7 +86,7 @@ uv run lerobot-teleoperate \
 카메라 포함 양팔 텔레옵 77초 뒤 왼쪽 리더(5B14115168) 모터 6개가 한꺼번에 무응답. USB 포트는 유지됐고(시스템 로그에 USB 이벤트 없음) 모터 RAM 레지스터(Acceleration)가 lerobot이 넣은 254에서 0으로 초기화됨 = **모터 전원이 순간 끊겼다 돌아옴**. 의심 지점: 리더 보드의 DC 잭/어댑터/전원선, 또는 보드→shoulder_pan 첫 3핀 케이블(여기가 빠지면 뒤쪽 모터 전원도 전부 끊김). 데스크톱에서는 재현 안 됨(9/20 텔레옵은 짧았음).
 **검증법**: `DUPLO_LEADER=leader_left` 로 30분 연속 텔레옵 → 드롭 없으면 해소로 기록, 있으면 DC 잭·첫 3핀 케이블 점검.
 
-### 6.2 결함 2 — 그리퍼 압착 과부하 (2026-09-27 원인 실측, 완화 실험 확인, 정식 경로 통합 남음)
+### 6.2 결함 2 — 그리퍼 압착 과부하 (2026-09-27 원인 실측 → 로컬 패치 6 으로 해결, Stage 1 100 회 발동 0)
 
 **증상.** 브릭을 쥔 뒤 리더 그리퍼를 계속 꽉 쥐면 팔로워 그리퍼가 브릭에 막힌 채 닫힘 목표를 향해 계속 밀고, 약 2초 뒤 서보 과부하 보호가 걸려 그 뒤 모터의 모든 응답에 에러 플래그가 붙는다. 9/12 첫 양팔 텔레옵에서 양쪽 그리퍼 모두 발동(온도 43~46°C). 발동 후 정리는 §4의 `release_arms.py`.
 
@@ -139,7 +138,7 @@ WSL2/usbipd 경유로 캘리브레이션 중 두 팔에서 각 1회 상태 패�
 | `release_arms.py`         | 팔로워 토크 강제 해제 + 모터 상태표 + 에러 플래그 클리어                                                     |
 | `teleop_log.py`           | 베이스라인 쌍 텔레옵 30초 기록 → 추종 오차·리더 튐·역방향·stall 통계. CSV는 `duplo/logs/`. 카메라 없음 60 Hz |
 | `motor_hold_step_test.py` | 모터 1개 위치 제어 검증 (유지 → ±20틱). 폭주 시 즉시 토크 차단                                               |
-| `camera_test.py`          | 카메라 fps·드롭·프레임 간격 측정. 2대 동시 가능 (네이티브 리눅스)                                            |
+| `camera_test.py`          | 카메라 fps·드롭·프레임 간격 측정. 2대 동시 가능                                                              |
 | `teleop_practice.py`      | 연습 텔레옵 + 브라우저 MJPEG 미리보기 (localhost:8081). `--pairs right left`로 양쪽 동시                     |
 | `motor_latency_bench.py`  | 읽기만으로 모터 통신 지연 분포 측정 (토크 안 켬). 네이티브 기준값 p99 1.5 ms                                 |
 | `camera_tune.py`          | 스트리밍 중 노출·WB 스윕 → `CAMERA_CONTROLS` 제안값. 조명 바뀌었을 때만                                      |

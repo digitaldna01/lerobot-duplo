@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest *)",
+      "Bash(PYTHONPATH=. uv run pytest *)",
+      "Bash(uv run pre-commit run *)",
+      "Bash(pre-commit run *)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run mypy *)",
+      "Bash(uv run python duplo/tools/identify_arms.py *)",
+      "Bash(uv run python duplo/tools/motor_latency_bench.py *)",
+      "Bash(uv run python duplo/tools/camera_test.py *)",
+      "Bash(uv run python duplo/tools/camera_tune.py *)",
+      "Bash(uv run python duplo/tools/rerun_viewer_check.py *)",
+      "Bash(nvidia-smi *)",
+      "Bash(v4l2-ctl --list-devices)",
+      "Bash(v4l2-ctl -d * --list-ctrls)",
+      "Bash(v4l2-ctl -d * --get-ctrl *)",
+      "Bash(v4l2-ctl -d * --list-formats-ext)",
+      "Bash(udevadm info *)",
+      "Bash(lsusb *)",
+      "Bash(git status *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git show *)"
+    ],
+    "ask": [
+      "Bash(lerobot-teleoperate *)",
+      "Bash(uv run lerobot-teleoperate *)",
+      "Bash(lerobot-record *)",
+      "Bash(uv run lerobot-record *)",
+      "Bash(lerobot-rollout *)",
+      "Bash(uv run lerobot-rollout *)",
+      "Bash(lerobot-calibrate *)",
+      "Bash(uv run lerobot-calibrate *)",
+      "Bash(uv run python duplo/tools/release_arms.py *)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)"
+    ],
+    "deny": []
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/session_start.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/guard_bash.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

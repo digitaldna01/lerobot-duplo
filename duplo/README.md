@@ -2,29 +2,41 @@
 
 SO-101 + LeRobot로 DUPLO 구조물을 조립하는 프로젝트. 게이트 기반 로드맵으로 "한 브릭 자율 삽입"에서 "설명서를 읽고 조립"까지 단계적으로 올라간다.
 
-**지배 문서: [docs/Duplo_Robot_Project_Plan_v1.2.pdf](docs/Duplo_Robot_Project_Plan_v1.2.pdf)** (31p). 이 README와 충돌하면 그 PDF가 이긴다.
+**지배 문서: [docs/Duplo_Robot_Project_Plan_v1.2.pdf](docs/Duplo_Robot_Project_Plan_v1.2.pdf)** (31p). 이 폴더의 문서와 충돌하면 그 PDF가 이긴다.
 
-**처음 클론했다면 [DESKTOP-SETUP.md](DESKTOP-SETUP.md)부터 본다.**
+## 어디부터 읽나
+
+| 하려는 것                         | 문서                                                         |
+| --------------------------------- | ------------------------------------------------------------ |
+| 지금 어느 단계이고 다음에 뭘 하나 | [STATUS.md](STATUS.md) (맨 위 "지금" 절)                     |
+| 새 머신 셋업 / 매 세션 절차       | [DESKTOP-SETUP.md](DESKTOP-SETUP.md) (§7 세션 절차)          |
+| 업스트림 lerobot 을 고친 부분     | [PATCHES.md](PATCHES.md)                                     |
+| 팔·모터·카메라의 사실과 결함 이력 | [notes/hardware-notes.md](notes/hardware-notes.md)           |
+| 그리퍼 가드 실험 기록             | [notes/gripper-guard-trial.md](notes/gripper-guard-trial.md) |
+| Claude Code 로 작업할 때          | 레포 루트 `CLAUDE.md` 와 `.claude/` (규칙·스킬·에이전트·훅)  |
+
+## 현재 위치 (2026-10-03)
+
+Stage 0 종료, **Stage 1 게이트 통과(100/100)**, 첫 ACT 정책 rollout 7/10. 다음은 Stage 2 본 데이터셋. 자세한 것은 [STATUS.md](STATUS.md).
 
 ## 이 레포의 구성
 
-레포 루트는 **lerobot v0.6.1 소스**이고, 우리 것은 전부 `duplo/` 아래에 있다. 업스트림 대비 소스 변경(로컬 패치)은 다섯이다. 3·4·5의 상세는 `DESKTOP-SETUP.md` §5.
+레포 루트는 **lerobot v0.6.1 소스 + 로컬 패치 7개**([PATCHES.md](PATCHES.md))이고, 우리 것은 전부 `duplo/` 아래에 있다. 루트 `AGENTS.md` 는 업스트림 파일이라 손대지 않는다.
 
-| 패치               | 파일                                                                     | 내용                                                                                                                                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 종료 시 토크 해제  | `src/lerobot/motors/motors_bus.py`                                       | 모터 하나가 에러를 내도 나머지 모터까지 토크를 끝까지 해제하고, 예외 대신 경고만 남긴다. 회귀 테스트는 `tests/motors/test_feetech.py`                                                                                        |
-| 쓰기 재시도        | `src/lerobot/motors/motors_bus.py`                                       | 모든 쓰기에 최소 2회 재시도(`default_num_write_retries`). 상태 패킷 1개 유실로 캘리브레이션이 중단되던 문제(2026-09-20, usbipd 경유). 회귀 테스트는 `tests/motors/test_feetech.py`                                           |
-| 녹화 경고 제한     | `src/lerobot/scripts/lerobot_record.py`                                  | "Record loop is running slower" 경고를 3초에 한 줄로                                                                                                                                                                         |
-| rerun 비차단       | `src/lerobot/utils/rerun_visualization.py`, `lerobot_teleoperate.py`     | rerun 뷰어가 멈춰도 제어 루프와 토크 해제가 막히지 않는다. 회귀 테스트는 `tests/utils/test_rerun_visualization.py`                                                                                                           |
-| 카메라 v4l2 컨트롤 | `src/lerobot/cameras/opencv/camera_opencv.py`, `configuration_opencv.py` | `v4l2_controls` 를 첫 프레임 직후에 v4l2-ctl 로 하나씩 순서대로 보낸다 (list 값은 순차 전송). JYU2C 가 스트림 시작 때 자동 노출로 되돌아가 24 fps 로 떨어지던 문제(2026-09-23). 회귀 테스트는 `tests/cameras/test_opencv.py` |
+| 경로           | 내용                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| `docs/`        | 계획서 v1.2와 v1.1, 최초 타당성 검토, v1.2 부록의 편집 가능한 원본 HTML                        |
+| `tools/`       | 하드웨어·데이터 보조 스크립트 (아래). **설정은 `tools/armconfig.py` 한 파일**                  |
+| `tests/`       | duplo 도구 테스트 (`PYTHONPATH=. uv run pytest duplo/tests`)                                   |
+| `notes/`       | 하드웨어 이력, 실험 기록, udev 규칙(`99-duplo.rules`), 락파일(`native-lock.txt`)               |
+| `calibration/` | 팔 4개 캘리브레이션 (0.6.x 규약). `~/.cache/huggingface/lerobot/calibration/` 으로 복사해 쓴다 |
+| `archive/`     | 맥 0.4.0 캘리브레이션, WSL2 → 네이티브 전환 기록. **불러다 쓰지 말 것**                        |
+| `logs/`        | 텔레옵·가드 실험 CSV (Git 밖)                                                                  |
+| `outputs/`     | 학습 체크포인트 (Git 밖)                                                                       |
 
-P 게인은 0.6.x에서 설정 필드가 되어 패치가 필요 없다. `--robot.position_p_coefficient=24`로 준다.
+데이터셋은 `~/.cache/huggingface/lerobot/duplo/` 에 있고 Git 에 넣지 않는다. 목록은 [STATUS.md](STATUS.md) "데이터셋·체크포인트".
 
-## 현재 위치
-
-**Stage 0** — 재현 가능한 베이스라인 고정. 데스크톱 환경 구축 중.
-
-## 베이스라인 팔 선택
+## 베이스라인 팔
 
 계획서 C4에 따라 한 쌍만 쓴다. 2026-09-20 결정: 같은 쪽(오른쪽) 쌍. 이력은 [notes/hardware-notes.md](notes/hardware-notes.md).
 
@@ -35,43 +47,30 @@ P 게인은 0.6.x에서 설정 필드가 되어 패치가 필요 없다. `--robo
 | 보류   | 왼쪽 리더     | 전원 순단 이력. DC 잭과 케이블 점검 필요                                              |
 | 보류   | 왼쪽 팔로워   | 결함 이력 없음. Stage 8 양팔용                                                        |
 
-데스크톱에서는 새 id `{leader,follower}_{left,right}`로 4개 팔을 전부 캘리브레이션한다(표: `tools/armconfig.py` `ARMS`). 맥 시절의 `my_bi_*` id는 쓰지 않는다.
+## tools/
 
-## 폴더
+포트·id·카메라·가드·명령 생성은 **[tools/armconfig.py](tools/armconfig.py) 한 파일**에만 있다. 기계가 바뀌면 여기만 고친다 (환경변수 `DUPLO_LEADER`, `DUPLO_FOLLOWER`, `DUPLO_P_GAIN` 등으로 일시 덮어쓰기 가능).
 
-| 경로       | 내용                                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `docs/`    | 계획서 v1.2와 v1.1, 최초 타당성 검토, v1.2 부록의 편집 가능한 원본 HTML                                               |
-| `tools/`   | 하드웨어 보조 스크립트 (아래)                                                                                         |
-| `notes/`   | 하드웨어 이력                                                                                                         |
-| `archive/` | 맥 0.4.0 시절 캘리브레이션. **불러다 쓰지 말 것** (0.5.0에서 규약 변경). 어느 물리 팔이 어느 것인지 대조하는 용도로만 |
-
-### tools/
-
-포트와 id는 **[tools/armconfig.py](tools/armconfig.py) 한 파일**에만 있다. 기계가 바뀌면 여기만 고친다. 환경변수로도 덮어쓸 수 있다.
-
-| 파일                      | 하는 일                                                                                                         |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `armconfig.py`            | 포트, 캘리브레이션 id, P 게인. 나머지 툴이 여기서 읽는다                                                        |
-| `identify_arms.py`        | 전압으로 리더/팔로워를 구분하고, 캘리브레이션이 있으면 EEPROM과 대조해 어느 팔인지까지 식별. 텔레옵 명령을 출력 |
-| `motor_hold_step_test.py` | 모터 한 개의 위치 제어가 정상인지 안전하게 확인. 폭주 시 0.1초 내 토크 차단                                     |
-| `release_arms.py`         | 에러 플래그와 무관하게 팔로워 토크를 해제하고 과부하 플래그를 지움. 텔레옵이 traceback으로 죽은 뒤 실행         |
-| `teleop_log.py`           | 텔레옵하며 관절별 명령/위치/전류를 기록하고 추종 오차와 실패 통계를 출력                                        |
+| 파일                                         | 하는 일                                                                                                 | 팔이 움직이나 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------- |
+| `armconfig.py`                               | 설정 단일 출처 + `teleop_command`, `record_command`, `train_command`, `rollout_command`, `cameras_json` | —             |
+| `identify_arms.py`                           | 팔 4개 시리얼·전압·캘리브레이션·udev 링크 대조, 빠진 팔의 캘리브레이션 명령 출력                        | 아니오        |
+| `release_arms.py`                            | 팔로워 토크 강제 해제 + 에러 플래그 클리어 + 모터 온도표                                                | 아니오 (풀림) |
+| `motor_latency_bench.py`                     | 모터 통신 지연 분포 (읽기만). 기준값 p99 1.5 ms                                                         | 아니오        |
+| `camera_test.py`                             | 카메라 fps·드롭·프레임 간격 (1~2대 동시)                                                                | 아니오        |
+| `camera_tune.py`                             | 스트리밍 중 노출·WB 스윕 → `CAMERA_CONTROLS` 제안값. `--repeat N` 재현성 검사. 조명 바뀌었을 때만       | 아니오        |
+| `rerun_viewer_check.py`                      | rerun 뷰어가 raw / JPEG 를 소화하는지 판정 (하드웨어 불필요)                                            | 아니오        |
+| `chunk_boundary_report.py`                   | rollout 데이터셋에서 ACT 청크 경계의 목표 튐과 쌓기 시점의 겹침 측정. 여러 데이터셋 비교 가능           | 아니오        |
+| `teleop_log.py`                              | 베이스라인 쌍 텔레옵 30 초를 60 Hz 로 기록 → 추종 오차·지연·전류 통계. CSV 는 `logs/`                   | **예**        |
+| `teleop_practice.py`                         | 연습 텔레옵 + 브라우저 MJPEG 미리보기 (`--camera-only` 는 팔 없이 카메라만)                             | **예**        |
+| `motor_hold_step_test.py`                    | 모터 1개 위치 제어 검증 (유지 → ±20틱), 폭주 시 즉시 토크 차단                                          | **예**        |
+| `gripper_guard.py`, `gripper_guard_trial.py` | 그리퍼 가드 실험판 (정식은 패치 6). `--replay CSV` 는 장치 없음, `--teleop` 은 팔 구동                  | `--teleop` 만 |
 
 ## 운영 규칙
 
-- 텔레옵 종료는 항상 **Ctrl+C**. Ctrl+Z는 프로세스가 시리얼 포트를 쥔 채 멈춰서 다음 실행을 막는다. 막혔으면 `pgrep -fl lerobot-`로 확인한다.
-- 리더 그리퍼를 2초 넘게 꽉 쥐지 않는다. 팔로워 그리퍼 과부하 보호가 걸리고, 그 뒤 그 모터의 모든 응답 패킷에 에러 플래그가 붙는다. 걸렸으면 `python duplo/tools/release_arms.py`.
+- 팔이 움직이는 명령(텔레옵·녹화·rollout·캘리브레이션)은 **사람이 터미널에서 직접** 실행한다. 비상정지 = 팔로워 12V 뽑기, 종료는 항상 Ctrl+C.
+- 리더 그리퍼를 끝까지 꽉 쥔 채 버티지 않는다 (가드는 안전망이고, 정책도 접촉 위치 근처의 리더를 배우는 게 낫다). 과부하가 걸렸으면 `release_arms.py`.
 - 수집 세션에서는 50에피소드마다 5분 쉬고 서보 온도를 확인한다 (계획서 C16).
-- 하드웨어를 사기 전에 병목 이름, 기준 지표, 개선 기대 메커니즘, 평가 설계, 최대 지출을 먼저 적는다 (계획서 §11).
 - 게이트 100회 시행은 조작자가 **녹화되는 카메라 화면만** 보고 수행한다 (계획서 C10).
-
-## 다음 할 일 (Stage 0)
-
-1. 데스크톱 환경 구축, 버전과 커밋 해시 고정 → [DESKTOP-SETUP.md](DESKTOP-SETUP.md)
-2. udev 규칙으로 시리얼/카메라 경로 고정 (C15)
-3. 알려진 결함 3종 정리 (C1/C2). 보류 쌍을 쓰지 않는 것이 두 건의 문서화된 우회에 해당한다
-4. 베이스라인 쌍 새로 캘리브레이션, 텔레옵 확인
-5. 리부트 테스트: 체크리스트만 보고 15분 안에 텔레옵 + 카메라 녹화
-
-병행: 손목 카메라(OV9782)와 마운트 주문. 계획서 C9에서 Stage 1로 당겼다.
+- 조명·카메라 값·가드 값·`use_degrees`·P 게인은 데이터셋 경계에서만 바꾼다 ([DESKTOP-SETUP.md](DESKTOP-SETUP.md) §9).
+- 하드웨어를 사기 전에 병목 이름, 기준 지표, 개선 기대 메커니즘, 평가 설계, 최대 지출을 먼저 적는다 (계획서 §11).

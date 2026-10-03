@@ -179,3 +179,7 @@ outputs/
 
 # local-only session notes (duplo)
 .private_notes/
+
+# Claude Code: personal settings and notes (shared config in .claude/ is committed)
+.claude/settings.local.json
+CLAUDE.local.md

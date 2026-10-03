@@ -250,6 +250,63 @@ def record_command(
     return cmd
 
 
+TRAIN_OUTPUT_ROOT = "duplo/outputs/train"  # git-ignored (outputs/). 체크포인트 2~3 GB/런
+
+
+def train_command(repo_id: str, job_name: str, steps: int = 50000, policy: str = "act") -> str:
+    """학습 명령 (2026-09-27 act_stage1_100ep_50k 와 같은 설정: batch 8, 10k 마다 저장, wandb 끔).
+    학습은 팔을 움직이지 않으므로 백그라운드로 돌리고 로그는 출력 폴더 옆 .log 에 남긴다."""
+    out = f"{TRAIN_OUTPUT_ROOT}/{job_name}"
+    return (
+        "lerobot-train \\\n"
+        f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
+        f"  --policy.type={policy} --policy.device=cuda --policy.push_to_hub=false \\\n"
+        f"  --output_dir={out} --job_name={job_name} \\\n"
+        f"  --batch_size=8 --steps={steps} --save_freq={min(10000, steps)} --log_freq=500 \\\n"
+        f"  --wandb.enable=false \\\n"
+        f"  > {out}.log 2>&1"
+    )
+
+
+def rollout_command(
+    policy_path: str,
+    repo_id: str,
+    num_episodes: int = 5,
+    episode_time_s: int = 30,
+    reset_time_s: int = 15,
+    task: str = "Pick up the Duplo brick and press it onto the baseplate.",
+    temporal_ensemble: bool = False,
+) -> str:
+    """정책 실행·평가 녹화 (그리퍼 가드 포함, 카메라 2 대). repo_id 는 'duplo/rollout_*' 이어야 한다.
+    rollout 데이터셋은 패치 7 밖이라 action 에 가드 적용 전 정책 출력이 남는다 (STATUS.md 결정 필요).
+
+    temporal_ensemble=True: ACT 를 매 프레임 질의하고 겹치는 청크를 가중 평균한다
+    (--policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01, ACT 논문 기본값). 재학습 불필요.
+    끄면 학습 설정대로 100 프레임(3.3 s)마다 새 청크로 갈아타며 그 순간 목표가 튄다
+    (2026-10-03 실측: 경계 |Δaction| 이 평소의 6.7 배, 10 회 중 9 회 쌓기 직전에 걸림.
+    notes/act-chunk-boundary-analysis.md). 매 프레임 추론 비용은 평균 10.9 ms, p95 16.2 ms 로 30 Hz 예산 안."""
+    if not repo_id.split("/")[-1].startswith("rollout_"):
+        raise ValueError(f"rollout 데이터셋 이름은 rollout_ 로 시작해야 한다: {repo_id}")
+    ensemble = (
+        "  --policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01 \\\n" if temporal_ensemble else ""
+    )
+    return (
+        "lerobot-rollout \\\n"
+        f"  --robot.type={ROBOT_TYPE} --robot.port={FOLLOWER_PORT} --robot.id={FOLLOWER_ID} \\\n"
+        f"  --robot.position_p_coefficient={POSITION_P_COEFFICIENT} \\\n"
+        f"  {gripper_guard_args()} \\\n"
+        f"  --robot.cameras='{cameras_json('top', 'wrist')}' \\\n"
+        f"  --policy.path={policy_path} --policy.device=cuda \\\n"
+        f"{ensemble}"
+        f"  --strategy.type=episodic --fps={CAMERA_KW['fps']} \\\n"
+        f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
+        f"  --dataset.num_episodes={num_episodes} --dataset.episode_time_s={episode_time_s} "
+        f"--dataset.reset_time_s={reset_time_s} \\\n"
+        "  --dataset.no_stamp=true --dataset.push_to_hub=false \\\n"
+        f"  --task='{task}' --display_data=true"
+    )
+
+
 def calibrate_command(arm: Arm) -> str:
     """팔 하나의 캘리브레이션 명령."""
     if arm.role == "follower":
