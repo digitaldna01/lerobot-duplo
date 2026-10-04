@@ -6,7 +6,7 @@
 
 - **Stage 0 종료 (2026-09-27), Stage 1 게이트 통과 (100/100, 2026-09-27).** 우리 Stage 1 과제는 **2×4 노랑을 2×4 파랑 위에 쌓기**, 카메라 2 대(top + wrist)로 녹화 (계획서 대비 차이는 "결정된 것"). 게이트는 팔을 직접 보며 했다 (C10 미준수, 사용자 확인 2026-10-03).
 - **지금: Stage 2 (사용자 정의, 2026-10-03): 파랑 2×4 는 판 정중앙 고정, 노랑의 집는 위치·방향을 다양화** — 계획서 Dataset B 성격. 판의 top 화면 왼쪽 위 1/4 (8×8 스터드, a~h × 1~8, 파랑은 g8·h8) 에서 노랑(2×4) 중심 6 곳(c3 c5 d4 e3 g3 h3, 위치 이름 = 그 스터드의 오른쪽 아래 교차점) × 0/45/90/135° × 4 = 96 에피소드 `duplo/stage2_pick`, 평가용 c4·f3 는 학습에서 뺀다. 네 방향 모두 판 안·파랑과 1 스터드 이상 떨어지는 곳만 골랐다. 배치표·결과 기록(C14): `duplo/tools/episodes_meta.py`, `duplo/data_meta/stage2_pick/`. C11 rc 측정과 계획서 Stage 2 의 여러 칸 삽입 게이트는 하지 않는다 (작업 기록 13).
-- **각 Stage 마다 ACT 를 학습하고 실기 평가한다 (2026-10-03 결정).** Stage 2 에서는 게이트 시행을 녹화해 학습한다.
+- **Stage 2 ACT 첫 평가 (2026-10-04): 32 회 중 성공 2 (6 %).** 잡기 30/32, 놓기 26/32 까지는 되지만 정렬(A 7)·삽입(I 14, "로봇 쪽 4 스터드만" 반쪽 삽입 반복)에서 막힌다. Stage 1 정책(고정 위치)은 삽입까지 8/12. **다음 (2026-10-04 제안, 미결정)**: ① 롤아웃 데이터 하드웨어 없는 분석(누르기 횟수·놓는 위치 분산, 시연과 비교) → ② `stage1_trial`+`stage2_pick` 합쳐 재학습 → 부족하면 ③ 끼우기만 따로 녹화.
 - 앞서 한 ACT 실험(`stage1_trial` 학습, 청크 11/15 → ensembling 6/7, 실패는 삽입 미완 I)은 Stage 4 성격의 탐색이었다. ensembling 이 rollout 기본 → [notes/act-chunk-boundary-analysis.md](notes/act-chunk-boundary-analysis.md).
 - 병렬 작업: C14 `episodes_meta.csv` 사이드카(Stage 3 전 필수), 결함 1(왼쪽 리더) 30 분 검증, top 카메라 교체 여부.
 
@@ -15,6 +15,7 @@
 | 이름                          | 위치                                                         | 내용                                                                                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `duplo/stage2_pick`           | `~/.cache/huggingface/lerobot/duplo/stage2_pick`             | Stage 2 (2026-10-03): 노랑 위치 6 곳 × 4 방향, 파랑 판 중앙. 녹화 96 → ep86 삭제(손이 보이고 10 s 정지) → 95 에피소드 80681 프레임. 배치·결과 `duplo/data_meta/stage2_pick/` |
+| `duplo/rollout_stage2_50k`    | `~/.cache/huggingface/lerobot/duplo/rollout_stage2_50k`      | `act_stage2_pick_50k` 평가 32 회 (8 위치 × 4 방향, c4·f3 처음 보는 위치), ensembling, 43030 프레임. 2/32 성공. 결과 `duplo/data_meta/rollout_stage2_50k/`                    |
 | `duplo/stage1_trial`          | `~/.cache/huggingface/lerobot/duplo/stage1_trial`            | 100 에피소드 68326 프레임, 패치 6·7 스키마 (`teleop_action` 포함). Stage 1 게이트 녹화이자 첫 학습 데이터                                                                    |
 | `duplo/stage0_baseline`       | `~/.cache/huggingface/lerobot/duplo/stage0_baseline`         | 5 에피소드, Stage 0 게이트 녹화                                                                                                                                              |
 | `duplo/rollout_act100_50k`    | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k`      | 정책 rollout (청크 실행, ensembling 없음). 15 에피소드: 성공 11, 절반 1, 실패 3. action 은 가드 적용 **전** 정책 출력                                                        |
@@ -22,6 +23,7 @@
 | `duplo/rollout_act100_50k_r2` | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k_r2`   | **무효 (시작 자세 오류)**. 같은 체크포인트 + ensembling, 5 회 전부 실패: 팔로워 wrist_roll 이 −94° 로 돌아간 채 시작 (학습 2.6 ± 3.9°). 성공률 집계 제외 (2026-10-03)        |
 | `duplo/rollout_act100_50k_r3` | `~/.cache/huggingface/lerobot/duplo/rollout_act100_50k_r3`   | 같은 체크포인트 + ensembling, 시작 자세 점검 후 5 회: 성공 2, 절반 1, 실패 2 (둘 다 I) (2026-10-03 저녁)                                                                     |
 | `act_stage1_100ep_50k`        | `duplo/outputs/train/act_stage1_100ep_50k/checkpoints/last/` | rollout 에 쓴 체크포인트 (2.9 GB). `act_stage1_50ep`·`act_stage1_100ep` 은 5k 스텝 기준선                                                                                    |
+| `act_stage2_pick_50k`         | `duplo/outputs/train/act_stage2_pick_50k/checkpoints/last/`  | Stage 2 ACT (2026-10-04): `stage2_pick` 95 에피소드, 50k 스텝 1 h 55 min, loss 0.443@5k → 0.229@10k → 0.158@20k → 0.129@30k → 0.112@40k → 0.102@50k (2.9 GB)                 |
 | 텔레옵·가드 로그              | `duplo/logs/*.csv`                                           | `teleop_log.py`, 가드 실험 CSV (trial2 = 실제 과부하 1 회)                                                                                                                   |
 
 `duplo/stage0_practice` 는 패치 7 이전 action 의미라 폐기했다. 데이터셋은 지우기 전에 이 표를 고친다.
@@ -106,6 +108,8 @@ record → train → rollout 을 이 머신에서 끝까지 돌렸다. 데이터
 13. **C11 rc 측정 생략 (2026-10-03 사용자 결정).** 이유: rc 는 ACT 학습에 쓰이지 않고, 학습 정책으로 가는 지금 방향에서는 진단용이다. 대가: Stage 2 ACT 가 삽입에서 실패하면 "정밀도 부족(하드웨어)" 과 "데이터·동작 문제" 를 가를 기준값이 없다 — 그때 다시 잰다. 이미 얻은 것: 정중앙 한 점 누르기로는 정렬 상태도 안 끼워진다(52/52 실패, 작업 기록 12), 사람 시연의 양 끝 두 번 누르기가 필요한 동작이다. `press_test.py`(teach·check·press·report, 2 점)와 2 점 자세 `duplo/logs/press_poses_2pt.json` 은 다시 잴 때 쓴다.
 
 14. **Stage 2 녹화 (2026-10-03 밤)** — `duplo/stage2_pick` 96 회 녹화, 사용자 집계 96/96 성공. 검토(하드웨어 없음): 프레임·영상 길이 일치, 카메라 정지 구간 없음, 관절값 이상 없음. 원래 ep86 은 시작 1~2 s 사람 손이 보이고 10.5 s 정지 → 사용자 결정으로 데이터셋에서 삭제(`lerobot-edit-dataset delete_episodes`, 번호 당김, 사이드카도 같이). ep85·ep88 은 45 s 제한에 닿음(85 는 팔을 접는 중에 잘림, 쓰기로 함). → 95 에피소드.
+
+15. **Stage 2 ACT 실기 평가 (2026-10-04 오전, `rollout_stage2_50k`)** — `act_stage2_pick_50k` last, temporal ensembling, 에피소드 45 s, 시작 자세 점검 OK. 32 회 중 **성공 2** (둘 다 f3: 45°·0°). 학습 위치 0/24, 처음 보는 위치 2/8 (표본이 작아 위치 차이는 판단 못 함). 실패 코드 I 14, A 7, R 3, B 2, G 2, T 1, V 1 → 잡기·운반은 대체로 되고 정렬·삽입이 병목. 사용자 메모: 반쪽(로봇 쪽 4 스터드)만 삽입, 정렬하느라 시간을 다 씀, 누르다가 틀어짐. 원인 추정(아직 확인 안 함): 삽입 직전 상태가 위치·방향마다 달라 조합당 시연 ~4 개로는 부족, 두 번째 누르기 누락·약함. 진행 중 Ctrl+Z 로 롤아웃이 일시정지돼 카메라를 붙잡은 일이 있었다 (`fg` → Ctrl+C 로 복구, ep0 저장됨).
 
 ### 결정된 것
 

@@ -1,0 +1,33 @@
+episode,seed,brick_color,pickup_cell,orientation_deg,target_cell,outcome,failure_code,retry_count,accept,reject_reason,operator_note,recorded_at
+0,2,yellow,g3,0,center,fail,I,,n,실패 I,,2026-10-04 11:02:42
+1,2,yellow,c4,45,center,fail,B,,n,실패 B,,2026-10-04 11:06:46
+2,2,yellow,g3,90,center,fail,I,,n,실패 I,,2026-10-04 11:08:16
+3,2,yellow,f3,135,center,fail,A,,n,실패 A,,2026-10-04 11:09:48
+4,2,yellow,f3,45,center,success,,,y,,,2026-10-04 11:11:00
+5,2,yellow,h3,0,center,fail,I,,n,실패 I,,2026-10-04 11:12:49
+6,2,yellow,c3,0,center,fail,I,,n,실패 I,,2026-10-04 11:14:20
+7,2,yellow,c5,0,center,fail,A,,n,실패 A,,2026-10-04 11:15:52
+8,2,yellow,d4,90,center,fail,R,,n,실패 R,,2026-10-04 11:17:22
+9,2,yellow,c5,135,center,fail,I,,n,실패 I,,2026-10-04 11:18:54
+10,2,yellow,e3,90,center,fail,B,,n,실패 B,,2026-10-04 11:20:26
+11,2,yellow,g3,45,center,fail,I,,n,실패 I,절반,2026-10-04 11:21:54
+12,2,yellow,h3,90,center,fail,V,,n,실패 V,,2026-10-04 11:23:29
+13,2,yellow,f3,0,center,success,,,y,,,2026-10-04 11:24:44
+14,2,yellow,e3,135,center,fail,I,,n,실패 I,아주조금 덜 들어감,2026-10-04 11:26:36
+15,2,yellow,e3,0,center,fail,A,,n,실패 A,음 놓을땐 약간 떨어져 있었지만 누르면서 많이 틀어짐,2026-10-04 11:28:05
+16,2,yellow,e3,45,center,fail,A,,n,실패 A,,2026-10-04 11:29:30
+17,2,yellow,c4,135,center,fail,G,,n,실패 G,,2026-10-04 11:31:01
+18,2,yellow,c3,45,center,fail,T,,n,실패 T,,2026-10-04 11:32:32
+19,2,yellow,c4,0,center,fail,I,,n,실패 I,,2026-10-04 11:34:22
+20,2,yellow,c5,90,center,fail,I,,n,실패 I,삽입하다 정렬오차가 일어남,2026-10-04 11:35:34
+21,2,yellow,g3,135,center,fail,I,,n,실패 I,반쪽만 성공,2026-10-04 11:37:07
+22,2,yellow,d4,0,center,fail,I,,n,실패 I,로봇팔과 가까운 4 스터드드만 삽입,2026-10-04 11:38:42
+23,2,yellow,d4,45,center,fail,A,,n,실패 A,,2026-10-04 11:40:08
+24,2,yellow,h3,45,center,fail,I,,n,실패 I,삽입시 정렬오차,2026-10-04 11:41:51
+25,2,yellow,h3,135,center,fail,A,,n,실패 A,,2026-10-04 11:43:10
+26,2,yellow,c5,45,center,fail,A,,n,실패 A,정렬 하기  여러번 넣다가 실패,2026-10-04 11:44:56
+27,2,yellow,c4,90,center,fail,R,,n,실패 R,정렬잡기 위해 노력하다가 결국에 못놈,2026-10-04 11:46:22
+28,2,yellow,d4,135,center,fail,G,,n,실패 G,,2026-10-04 11:47:44
+29,2,yellow,f3,90,center,fail,I,,n,실패 I,긴면 반만 삽입,2026-10-04 11:49:15
+30,2,yellow,c3,90,center,fail,I,,n,실패 I,정렬에 시간을 대부분을 씀,2026-10-04 11:50:59
+31,2,yellow,c3,135,center,fail,R,,n,실패 R,파란색 위에 잘못 올려놓고 못놈,2026-10-04 11:52:24
