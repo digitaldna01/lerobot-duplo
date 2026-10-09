@@ -38,3 +38,17 @@ def test_placement_geometry_two_by_four():
     yellow = [(r, i) for r, line in enumerate(rows) for i, ch in enumerate(line) if ch == "Y"]
     assert len(yellow) == 8  # 2×4 = 8 칸
     assert sum(line.count("B") for line in rows) == 8  # 파랑도 2×4
+
+
+def test_press_schedule_counts_and_drawing():
+    from collections import Counter
+
+    from duplo.tools.episodes_meta import PRESS_COUNTS, draw_press, press_schedule
+
+    order = press_schedule(PRESS_COUNTS, seed=1)
+    assert len(order) == 100 and Counter(order) == Counter(PRESS_COUNTS)
+    assert set(order[:25]) >= {"정렬", "로봇쪽", "화면왼쪽", "시계"}  # 첫 25 회에도 상태가 섞여 있다
+    aligned = draw_press("정렬", color=False)
+    assert "B" not in aligned.split("시작 상태")[0]  # 정렬이면 파랑이 안 보인다
+    shifted = draw_press("화면오른쪽", color=False).split("시작 상태")[0]
+    assert shifted.count("B") > 0  # 어긋나면 파랑이 비쳐 보인다

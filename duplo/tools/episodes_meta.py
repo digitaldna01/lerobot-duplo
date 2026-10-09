@@ -66,6 +66,7 @@ FIELDS = [
     "reject_reason",
     "operator_note",
     "recorded_at",
+    "start_state",  # 누르기만 녹화(make-press): 시작 때 노랑이 파랑 위에 얹힌 상태
 ]
 # 계획서 v1.0 §7 실패 분류 (PDF 28 쪽) + v1.2 C12 의 B
 # G 잡기 실패·불안정, T 운반 중 떨어뜨림·충돌, A 자세·정렬 오차, I 삽입 미완, R 놓기 실패, V 검증 오류, P 계획 오류, S 안전·시스템 정지, B 누르는 중 그리퍼 안에서 미끄러짐
@@ -160,6 +161,76 @@ def draw_board(stud: str, deg: int, color: bool | None = None) -> str:
     lines.append(f"  노랑 2×4 중심 = {corner} 네 스터드 사이, {deg}°{key}")
     lines.append(
         "  a = 로봇 쪽(화면 위), 1 = 화면 왼쪽. 0° = 노랑 긴 축이 a 쪽(파랑과 같은 방향), 위에서 볼 때 시계 방향으로 돈다."
+    )
+    return "\n".join(lines)
+
+
+# 누르기만 녹화 (2026-10-09): 노랑을 파랑 위에 얹기만 한 상태에서 시작. (dx, dy, 회전°), 스터드 단위.
+# x = 화면 오른쪽 +, y = 조작자 쪽(화면 아래) +, 회전 + = 위에서 볼 때 시계 방향. 반 스터드 ≈ 8 mm.
+PRESS_STATES: dict[str, tuple[float, float, float, str]] = {
+    "정렬": (0.0, 0.0, 0.0, "파랑을 정확히 덮게 얹는다"),
+    "로봇쪽": (0.0, -0.5, 0.0, "긴 축 방향으로 반 스터드(약 8 mm) 로봇 쪽(화면 위)으로 밀어 얹는다"),
+    "조작자쪽": (0.0, 0.5, 0.0, "긴 축 방향으로 반 스터드 조작자 쪽(화면 아래)으로 밀어 얹는다"),
+    "화면왼쪽": (-0.5, 0.0, 0.0, "짧은 축 방향으로 반 스터드 top 화면 왼쪽으로 밀어 얹는다"),
+    "화면오른쪽": (0.5, 0.0, 0.0, "짧은 축 방향으로 반 스터드 top 화면 오른쪽으로 밀어 얹는다"),
+    "시계": (0.0, 0.0, 8.0, "위에서 볼 때 시계 방향으로 5~10° 돌려 얹는다"),
+    "반시계": (0.0, 0.0, -8.0, "위에서 볼 때 반시계 방향으로 5~10° 돌려 얹는다"),
+}
+# 100 회 = 정렬 25 + 앞뒤 25 + 좌우 25 + 회전 25 (2026-10-09 결정)
+PRESS_COUNTS = {
+    "정렬": 25,
+    "로봇쪽": 13,
+    "조작자쪽": 12,
+    "화면왼쪽": 13,
+    "화면오른쪽": 12,
+    "시계": 13,
+    "반시계": 12,
+}
+
+
+def press_schedule(counts: dict[str, int], seed: int, blocks: int = 4) -> list[str]:
+    """상태별 횟수를 blocks 덩어리로 나눠 덩어리마다 섞는다. 중간에 멈춰도 상태가 고르다."""
+    rng = random.Random(seed)
+    pool = [k for k, n in counts.items() for _ in range(n)]
+    per = [[k for i, k in enumerate(pool) if i % blocks == b] for b in range(blocks)]
+    order: list[str] = []
+    for chunk in per:
+        rng.shuffle(chunk)
+        order += chunk
+    return order
+
+
+def draw_press(state: str, color: bool | None = None) -> str:
+    """파랑(판 8~9 열, 7~10 줄) 주변을 확대해서 그린다: 글자 하나 = 가로 1/4 × 세로 1/2 스터드.
+    노랑이 덮은 곳은 노랑, 노랑 밖으로 보이는 파랑은 파랑. 반 스터드 어긋남과 5~10° 회전이 보이도록."""
+    if color is None:
+        color = sys.stdout.isatty()
+    dx, dy, deg, _ = PRESS_STATES[state]
+    cx, cy = 8.5 + dx, 8.5 + dy
+    x0, x1, y0, y1 = BLUE
+    yel, blu, emp = ("\x1b[43m \x1b[0m", "\x1b[44m \x1b[0m", "·") if color else ("Y", "B", ".")
+    xs = [6.5 + (k + 0.5) * 0.25 for k in range(20)]  # 판 6.5 ~ 11.5 열
+    ys = [5.5 + (k + 0.5) * 0.5 for k in range(14)]  # 판 5.5 ~ 12.5 줄
+    head = [" "] * 20
+    for col in range(7, 12):
+        pos = int((col - 6.5) / 0.25) - 1
+        for m, ch in enumerate(str(col)):
+            head[pos + m] = ch
+    lines = ["줄  " + "".join(head) + "   ← 판 열 (화면 왼쪽 → 오른쪽)"]
+    for r, y in enumerate(ys):
+        row = "".join(
+            yel if in_yellow(x, y, cx, cy, deg) else blu if (x0 <= x <= x1 and y0 <= y <= y1) else emp
+            for x in xs
+        )
+        label = (
+            f"{int(y + 0.5):>3}" if r % 2 == 0 else "   "
+        )  # 판 줄 번호 (한글은 터미널에서 두 칸이라 숫자만)
+        side = "   ← 로봇 쪽" if r == 0 else "   ← 조작자 쪽" if r == len(ys) - 1 else ""
+        lines.append(f"{label} {row}{side}")
+    key = "" if color else "  (Y 노랑, B 노랑 밖으로 보이는 파랑)"
+    lines.append(f"  시작 상태: {state} — {PRESS_STATES[state][3]}{key}")
+    lines.append(
+        "  파랑 2×4 (판 정중앙 8~9 열 × 7~10 줄) 위에 노랑 2×4 를 끼우지 말고 얹기만 한다. 글자 하나 = 가로 1/4, 세로 1/2 스터드."
     )
     return "\n".join(lines)
 
@@ -274,6 +345,41 @@ def cmd_make(args: argparse.Namespace) -> None:
     )
 
 
+def cmd_make_press(args: argparse.Namespace) -> None:
+    path = meta_path(args.dataset)
+    if path.exists():
+        sys.exit(f"{path} 가 이미 있다. 배치표는 데이터셋마다 한 번만 만든다.")
+    order = press_schedule(PRESS_COUNTS, args.seed)
+    base = dict.fromkeys(FIELDS, "")
+    rows = [
+        {
+            **base,
+            "seed": str(args.seed),
+            "brick_color": "yellow",
+            "pickup_cell": "-",
+            "orientation_deg": "-",
+            "target_cell": "center",
+            "start_state": st,
+        }
+        for st in order
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_rows(path, rows)
+    counts = " ".join(f"{k} {v}" for k, v in PRESS_COUNTS.items())
+    (path.parent / "README.md").write_text(
+        f"# {args.dataset} 배치표 (누르기만 녹화)\n\n"
+        f"- 만든 날: {time.strftime('%Y-%m-%d')}, seed {args.seed}, {len(rows)} 에피소드\n"
+        f"- 시작 상태 (start_state): {counts}\n"
+        "- 파랑 2×4 는 판 정중앙 고정. 리셋 때 노랑 2×4 를 손으로 파랑 위에 **얹기만** 하고(끼우지 않음) 손을 화면 밖으로 뺀다. "
+        "리더로 그리퍼(벌린 채)를 노랑 바로 위 몇 cm 에 둔 뒤 → 로 녹화 시작.\n"
+        "- 녹화: 그리퍼 닫기 → (어긋났으면) 밀거나 돌려 바로잡기 → 한쪽 끝 누르기 → 반대쪽 끝 누르기 → 팔 접기 → 2 초 정지 → →.\n"
+        "- 어긋남은 반 스터드(약 8 mm) 이내, 회전은 5~10°. 그림: `episodes_meta.py show-press <상태>`.\n"
+        "- 왜: Stage 2 ACT 평가 2/32 (2026-10-04), 잡기·운반은 되고 정렬·삽입에서 실패 → 누르기 시연만 늘린다. "
+        "`stage2_pick` 과 합쳐 재학습한다.\n"
+    )
+    print(f"{path}: {len(rows)} 에피소드 배치 ({counts})")
+
+
 def cmd_run(args: argparse.Namespace) -> None:
     path = meta_path(args.dataset)
     if not path.exists():
@@ -287,11 +393,22 @@ def cmd_run(args: argparse.Namespace) -> None:
             return
         row = pending[0]
         ep = len(done)
-        print("\n" + draw_board(row["pickup_cell"], int(row["orientation_deg"])))
-        print(
-            f"\n에피소드 {ep} (남은 {len(pending)}): 노랑 중심을 스터드 {row['pickup_cell']} 에, "
-            f"방향 {row['orientation_deg']}° 로 놓는다. 녹화 후 → 로 저장하고 결과 입력 (y / n 코드 / r / q):"
-        )
+        if row.get("start_state"):
+            print("\n" + draw_press(row["start_state"]))
+            print(
+                f"\n에피소드 {ep} (남은 {len(pending)}): 리셋 때 노랑을 위 그림처럼 손으로 얹고 손을 화면 밖으로 뺀다. "
+                "리더로 그리퍼(벌린 채)를 노랑 바로 위 몇 cm 에 둔다. → 로 녹화 시작, 닫기 → 바로잡기 → 양 끝 누르기 → "
+                "팔 접기 → 2 초 정지 → → 로 저장한 뒤 결과 입력 (y / n 코드 / r / q):"
+            )
+            line_done = False
+        else:
+            line_done = True
+        if line_done:
+            print("\n" + draw_board(row["pickup_cell"], int(row["orientation_deg"])))
+            print(
+                f"\n에피소드 {ep} (남은 {len(pending)}): 노랑 중심을 스터드 {row['pickup_cell']} 에, "
+                f"방향 {row['orientation_deg']}° 로 놓는다. 녹화 후 → 로 저장하고 결과 입력 (y / n 코드 / r / q):"
+            )
         while True:
             line = input("> ").strip()
             if line.lower() == "q":
@@ -326,6 +443,17 @@ def cmd_summary(args: argparse.Namespace) -> None:
     fails = Counter(r["failure_code"] for r in done if r["outcome"] == "fail")
     if fails:
         print("실패 코드: " + ", ".join(f"{k} {v}" for k, v in fails.most_common()))
+    if any(r.get("start_state") for r in rows):
+        by_state = Counter((r["start_state"], r["outcome"]) for r in done)
+        states = [k for k in PRESS_STATES if any(r["start_state"] == k for r in rows)]
+        print(
+            "시작 상태별 성공/녹화: "
+            + "  ".join(
+                f"{k} {by_state[(k, 'success')]}/{by_state[(k, 'success')] + by_state[(k, 'fail')]}"
+                for k in states
+            )
+        )
+        return
     by_zone = Counter((r["pickup_cell"], r["outcome"]) for r in done)
     zones = sorted({r["pickup_cell"] for r in rows})
     print(
@@ -347,6 +475,11 @@ def main() -> None:
     mk.add_argument("--repeats", type=int, default=2)
     mk.add_argument("--seed", type=int, default=1)
     mk.add_argument("--target", default="center", help="파랑 위치 (center = 판 정중앙 8~9 열, 7~10 줄)")
+    mp = sub.add_parser("make-press", help="누르기만 녹화 배치표 (시작 상태 100 회)")
+    mp.add_argument("dataset")
+    mp.add_argument("--seed", type=int, default=1)
+    sp = sub.add_parser("show-press", help="누르기 시작 상태 그림")
+    sp.add_argument("state", choices=list(PRESS_STATES))
     sh = sub.add_parser("show", help="판 그림 보기")
     sh.add_argument("stud")
     sh.add_argument("deg", type=int)
@@ -354,6 +487,12 @@ def main() -> None:
         p = sub.add_parser(name)
         p.add_argument("dataset")
     args = ap.parse_args()
+    if args.cmd == "show-press":
+        print(draw_press(args.state))
+        return
+    if args.cmd == "make-press":
+        cmd_make_press(args)
+        return
     if args.cmd == "show":
         print(draw_board(args.stud.lower(), args.deg))
         return

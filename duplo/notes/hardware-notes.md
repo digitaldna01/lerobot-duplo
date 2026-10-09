@@ -78,6 +78,8 @@ uv run lerobot-teleoperate \
 - 네이티브 Ubuntu: 두 카메라 모두 **메인보드 USB 포트에 직결** (허브에 팔과 같이 물리면 두 번째 스트림이 `Not enough bandwidth` 로 거부된다, 9/23). 고정 노출이면 둘 다 30.0 fps, 드롭 0. 자동 노출이면 어두울 때 23.8 fps (패치 5 이유). WSL2 시절(2대 동시 불가)은 [../archive/wsl2-to-native/](../archive/wsl2-to-native/).
 - Logitech C270(`/dev/video0`, 046d:0825)은 데스크톱용 웹캠이지 로봇 카메라가 아니다.
 - 배치: 팔로워와 작업 공간이 다 들어오고 리더·조작자는 프레임 밖. 조작자가 보이면 정책이 사람 손을 보고 배울 수 있다.
+- **top 카메라 자리 이동 (2026-10-09 발견)**: 10/4 평가 뒤 ~ 10/9 13:50 사이에 화면 기준 (+7~8, −3~−4) px 이동 (팔 받침·판이 같이 밀림, 판 테두리 왼+8 아래−12 → 기울기도 바뀜). 책상을 쓰다 거치대가 밀린 것으로 추정. 눈으로는 몰랐다. 정책 영향: 영상 (+8, −4) px 이동이 접근 단계 목표를 4–8° 바꿈 (1 px 대조 2–2.5°). `camera_align.py live duplo/stage2_pick` 으로 되돌림 (판 이동 (+0.5, −0.5), 테두리 차 ≤ 2 px). 세션마다 `camera_align.py check` 를 먼저 돌린다.
+- **조명은 배터리식 (2026-10-09 확인)**: 평가 도중 방전돼 판 밝기 56–62 (학습 80–124) 로 7 에피소드가 돌았다. 켜져 있어도 세션 중 서서히 어두워진다 (누르기 녹화 ep52→78 에서 123→119, `stage2_pick` 안 81–108). 어댑터 전원 조명으로 바꾸는 것이 남은 일.
 
 ## 6. 알려진 결함과 상태
 
@@ -142,6 +144,7 @@ WSL2/usbipd 경유로 캘리브레이션 중 두 팔에서 각 1회 상태 패�
 | `teleop_practice.py`      | 연습 텔레옵 + 브라우저 MJPEG 미리보기 (localhost:8081). `--pairs right left`로 양쪽 동시                     |
 | `motor_latency_bench.py`  | 읽기만으로 모터 통신 지연 분포 측정 (토크 안 켬). 네이티브 기준값 p99 1.5 ms                                 |
 | `camera_tune.py`          | 스트리밍 중 노출·WB 스윕 → `CAMERA_CONTROLS` 제안값. 조명 바뀌었을 때만                                      |
+| `camera_align.py`         | top 카메라 자리·판 밝기를 학습 데이터셋 기준과 비교 (`check`·`live`·`replay`). 세션 시작 전                  |
 | `rerun_viewer_check.py`   | rerun 뷰어가 raw / JPEG 를 소화하는지 30 s 씩 판정                                                           |
 | `gripper_guard_trial.py`  | 그리퍼 접촉 가드 실험: `--replay CSV` (장치 없음) / `--teleop` (카메라 없는 실험 텔레옵). 결함 2 완화 실측용 |
 

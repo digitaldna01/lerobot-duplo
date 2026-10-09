@@ -1,0 +1,17 @@
+{
+  "dataset": "duplo/stage2_pick",
+  "camera": "top",
+  "episodes": 95,
+  "edges": [
+    186,
+    433,
+    158,
+    367
+  ],
+  "brightness_range": [
+    81.27877659880653,
+    107.89226963512678
+  ],
+  "brightness_median": 105.28253372189299,
+  "made": "2026-10-09"
+}
