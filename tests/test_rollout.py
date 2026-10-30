@@ -460,3 +460,30 @@ def test_rollout_context_fields():
 
     field_names = {f.name for f in dataclasses.fields(RolloutContext)}
     assert field_names == {"runtime", "hardware", "policy", "processors", "data"}
+
+
+# ---------------------------------------------------------------------------
+# Local patch 8: DAgger records the action actually sent to the robot
+# ---------------------------------------------------------------------------
+
+
+def test_dagger_record_sent_action_default_off():
+    from lerobot.rollout import DAggerStrategyConfig
+
+    assert DAggerStrategyConfig().record_sent_action is False
+
+
+def test_dagger_recorded_action_choice():
+    from lerobot.rollout import DAggerStrategyConfig
+    from lerobot.rollout.strategies import DAggerStrategy
+
+    teleop = {"gripper.pos": 2.0, "shoulder_pan.pos": 10.0}
+    sent = {"gripper.pos": 17.5, "shoulder_pan.pos": 10.0}  # gripper guard held the squeeze at 17.5
+
+    upstream = DAggerStrategy(DAggerStrategyConfig())
+    assert upstream._recorded_action(teleop, sent) is teleop
+
+    patched = DAggerStrategy(DAggerStrategyConfig(record_sent_action=True))
+    assert patched._recorded_action(teleop, sent) is sent
+    # A robot whose send_action() returns nothing falls back to the teleop action.
+    assert patched._recorded_action(teleop, None) is teleop

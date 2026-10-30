@@ -197,6 +197,10 @@ class DAggerStrategyConfig(RolloutStrategyConfig):
     # pose on engage: the handover is already continuous there, and the blocking
     # interpolation only delays the start of the correction.
     smooth_handover: bool = True
+    # Local patch 8: record the action the robot actually sent (`send_action()` return value, after the
+    # gripper contact guard of local patch 6 and `max_relative_target`) instead of the raw teleop action,
+    # so correction episodes match `lerobot-record` datasets (local patch 7). Default = upstream behaviour.
+    record_sent_action: bool = False
     input_device: str = "keyboard"
     keyboard: DAggerKeyboardConfig = field(default_factory=DAggerKeyboardConfig)
     pedal: DAggerPedalConfig = field(default_factory=DAggerPedalConfig)

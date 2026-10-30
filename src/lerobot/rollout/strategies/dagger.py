@@ -388,12 +388,14 @@ class DAggerStrategy(RolloutStrategy):
                         teleop_action = teleop.get_action()
                         processed_teleop = ctx.processors.teleop_action_processor((teleop_action, obs))
                         robot_action_to_send = ctx.processors.robot_action_processor((processed_teleop, obs))
-                        robot.send_action(robot_action_to_send)
+                        sent_action = robot.send_action(robot_action_to_send)
                         last_action = robot_action_to_send
                         self._log_telemetry(obs_processed, processed_teleop, ctx.runtime)
                         if record_tick % record_stride == 0:
                             obs_frame = build_dataset_frame(features, obs_processed, prefix=OBS_STR)
-                            action_frame = build_dataset_frame(features, processed_teleop, prefix=ACTION)
+                            action_frame = build_dataset_frame(
+                                features, self._recorded_action(processed_teleop, sent_action), prefix=ACTION
+                            )
                             frame = {
                                 **obs_frame,
                                 **action_frame,
@@ -568,13 +570,15 @@ class DAggerStrategy(RolloutStrategy):
                         teleop_action = teleop.get_action()
                         processed_teleop = ctx.processors.teleop_action_processor((teleop_action, obs))
                         robot_action_to_send = ctx.processors.robot_action_processor((processed_teleop, obs))
-                        robot.send_action(robot_action_to_send)
+                        sent_action = robot.send_action(robot_action_to_send)
                         last_action = robot_action_to_send
                         self._log_telemetry(obs_processed, processed_teleop, ctx.runtime)
 
                         if record_tick % record_stride == 0:
                             obs_frame = build_dataset_frame(features, obs_processed, prefix=OBS_STR)
-                            action_frame = build_dataset_frame(features, processed_teleop, prefix=ACTION)
+                            action_frame = build_dataset_frame(
+                                features, self._recorded_action(processed_teleop, sent_action), prefix=ACTION
+                            )
                             dataset.add_frame(
                                 {
                                     **obs_frame,
@@ -622,6 +626,17 @@ class DAggerStrategy(RolloutStrategy):
     # ------------------------------------------------------------------
     # State-machine transition side-effects
     # ------------------------------------------------------------------
+
+    def _recorded_action(self, processed_teleop: dict, sent_action: dict | None) -> dict:
+        """Local patch 8: action written to the dataset during a correction.
+
+        With ``record_sent_action`` the robot's ``send_action()`` return value is stored (what the follower
+        was actually told to do, after the gripper guard), matching local patch 7 in ``lerobot-record``.
+        Falls back to the teleop action when the robot returned nothing.
+        """
+        if self.config.record_sent_action and sent_action:
+            return sent_action
+        return processed_teleop
 
     def _apply_transition(
         self,

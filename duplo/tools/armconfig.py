@@ -313,6 +313,39 @@ def rollout_command(
     )
 
 
+def dagger_command(
+    policy_path: str,
+    repo_id: str,
+    num_episodes: int = 10,
+    task: str = "Pick up the Duplo brick and press it onto the baseplate.",
+    temporal_ensemble: bool = True,
+) -> str:
+    """DAgger 교정 녹화 (팔이 움직인다, 리더 필요). 정책이 돌다가 조작자가 넘겨받은 구간만 녹화한다:
+    스페이스 = 정책 멈춤(리더가 2 s 동안 팔로워 자세로 끌려온다, 손을 뗀다) → Tab = 교정 시작(리더 토크 꺼짐)
+    → 리더로 과제 끝까지 → 팔 접고 2 s 정지 → Tab = 교정 끝(에피소드 1 개 저장) → 다음 배치 → 스페이스 = 정책 재개.
+    Esc = 종료. num_episodes = 교정 에피소드 수.
+    --strategy.record_sent_action=true (로컬 패치 8): 교정 구간 action 에 가드 적용 후 실제 보낸 목표를 저장해
+    record 데이터셋(패치 7)과 같은 의미로 맞춘다. 학습 때 합치려면 `intervention` 피처를 빼야 한다
+    (`stage2_pick` 쪽은 `teleop_action`)."""
+    if not repo_id.split("/")[-1].startswith("rollout_"):
+        raise ValueError(f"rollout 데이터셋 이름은 rollout_ 로 시작해야 한다: {repo_id}")
+    ensemble = (
+        "  --policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01 \\\n" if temporal_ensemble else ""
+    )
+    return (
+        "lerobot-rollout \\\n"
+        f"{_robot_teleop_args()} \\\n"
+        f"  --robot.cameras='{cameras_json('top', 'wrist')}' \\\n"
+        f"  --policy.path={policy_path} --policy.device=cuda \\\n"
+        f"{ensemble}"
+        f"  --strategy.type=dagger --strategy.record_sent_action=true --fps={CAMERA_KW['fps']} \\\n"
+        f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
+        f"  --dataset.num_episodes={num_episodes} \\\n"
+        "  --dataset.no_stamp=true --dataset.push_to_hub=false \\\n"
+        f"  --task='{task}' --display_data=true"
+    )
+
+
 def calibrate_command(arm: Arm) -> str:
     """팔 하나의 캘리브레이션 명령."""
     if arm.role == "follower":

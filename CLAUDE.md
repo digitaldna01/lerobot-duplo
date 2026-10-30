@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repo is **lerobot v0.6.1 + 7 local patches + the `duplo/` project**: an SO-101 arm (leader/follower teleop, two USB cameras, RTX 3080, native Ubuntu 26.04) learning to pick and press DUPLO bricks through gated stages. Upstream lerobot guidance is imported below; everything after it is specific to this fork.
+This repo is **lerobot v0.6.1 + 8 local patches + the `duplo/` project**: an SO-101 arm (leader/follower teleop, two USB cameras, RTX 3080, native Ubuntu 26.04) learning to pick and press DUPLO bricks through gated stages. Upstream lerobot guidance is imported below; everything after it is specific to this fork.
 
 @AGENTS.md
 
@@ -8,7 +8,7 @@ This repo is **lerobot v0.6.1 + 7 local patches + the `duplo/` project**: an SO-
 
 - **Where we are**: `duplo/STATUS.md` ("지금" is also injected by the SessionStart hook). Governing plan: `duplo/docs/Duplo_Robot_Project_Plan_v1.2.pdf` — it wins over any other doc. It bundles the v1.2 addendum (C9–C17), the v1.1 addendum (C1–C8) and the v1.0 body; addenda override the body. The body (PDF pp. 13–31, stage definitions from p. 16) is scanned images: read it with `Read` + `pages`, not pdftotext. Every stage ends with an ACT training run and an on-robot evaluation (user decision 2026-10-03).
 - **Setup and per-session procedure**: `duplo/DESKTOP-SETUP.md` (§7 session, §8 troubleshooting). **Upstream changes**: `duplo/PATCHES.md`. **Hardware facts and defect history**: `duplo/notes/hardware-notes.md`. Superseded environments (Mac 0.4.0, WSL2): `duplo/archive/` — don't follow them.
-- **Single config source**: `duplo/tools/armconfig.py` (ports, ids, cameras + v4l2 controls, gripper guard, P gain) and its command builders `teleop_command`, `record_command`, `train_command`, `rollout_command`. Generate commands from it; never retype flags.
+- **Single config source**: `duplo/tools/armconfig.py` (ports, ids, cameras + v4l2 controls, gripper guard, P gain) and its command builders `teleop_command`, `record_command`, `train_command`, `rollout_command`, `dagger_command`. Generate commands from it; never retype flags.
 - **Artifacts outside Git**: datasets in `~/.cache/huggingface/lerobot/duplo/`, checkpoints in `duplo/outputs/train/`, logs in `duplo/logs/`. Inventory table in `duplo/STATUS.md`.
 
 ## Working agreements

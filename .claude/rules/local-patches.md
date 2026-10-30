@@ -6,7 +6,7 @@ paths:
 
 # Editing upstream lerobot code
 
-`src/lerobot/` is lerobot v0.6.1 plus seven local patches listed in `duplo/PATCHES.md`. Anything else under `src/` and `tests/` should stay byte-identical to upstream so a future upgrade is a clean merge.
+`src/lerobot/` is lerobot v0.6.1 plus eight local patches listed in `duplo/PATCHES.md`. Anything else under `src/` and `tests/` should stay byte-identical to upstream so a future upgrade is a clean merge.
 
 - Prefer solving it in `duplo/tools/` (config, wrapper, helper) over touching `src/lerobot/`.
 - If upstream code must change: keep the change minimal and opt-in (default = upstream behaviour, like `gripper_guard.enabled=False`), mark it with a `Local patch:` comment, add a regression test next to the upstream tests, and add a row plus a section to `duplo/PATCHES.md` (and a grep check under "적용 확인").

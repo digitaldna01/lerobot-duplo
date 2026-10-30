@@ -1,113 +1,116 @@
-# Improvement plan (written 2026-10-20, updated 2026-10-23)
+# 개선 계획 (2026-10-20 작성, 2026-10-23 개정, 2026-10-30 한국어로 옮김)
 
-Goal: raise Stage 2 success (varied brick position/orientation) from ~5 % to the fixed-pose level (70–80 %). Failures concentrate at align (A) and insert/press (I); grasp and transport mostly work.
+목표: Stage 2(노랑 위치·방향을 다양화) 성공률을 약 5 % 에서 고정 위치 수준(70–80 %)으로 올린다. 실패는 정렬(A)·삽입/누르기(I)에 몰려 있고, 잡기와 운반은 대체로 된다.
 
-## 1. Diagnosis (code + methodology review, 2026-10-20)
+첫 버전(10/20, 영어)은 [../archive/improvement-plan-2026-10-20.md](../archive/improvement-plan-2026-10-20.md). 그 판에만 있던 항목(그리퍼 고무 패드, 합칠 데이터의 스키마 결정)은 아래에 옮겨 넣고 "(10/20판)" 으로 표시했다.
 
-| Finding | Evidence | Fixable by |
-| --- | --- | --- |
-| Too few demos per condition | 95 eps ÷ 24 pos×orient ≈ 4 each; both successes at an unseen position | Data |
-| Pixel-level brittleness | `image_transforms.enable=False`; 8 px camera shift → 4–8° target change; lamp dimming → 5 of 13 grasp failures | Training flag + environment |
-| Press force at mechanical limit | 52/52 centre presses failed, shoulder current 234/250, wrist deflects (C7) | Mechanics / force feedback — no model fixes this |
-| Uncontrolled experiments | Round 2 changed data + camera + lighting at once; n=32 over 8 cells; no offline metric | Protocol |
-| Action semantics split | Record stores post-guard target (patch 7); rollout/DAgger store pre-guard (`src/lerobot/rollout/strategies/core.py:302-305`, `dagger.py:396,578`) | Code |
-| Instrumentation gaps | No gripper current or sent target in rollouts; sidecar can desync from dataset (`duplo/tools/episodes_meta.py:395`) | Code |
+## 1. 진단 (코드·방법론 검토, 2026-10-20)
 
-## 2. Recommended order
+| 발견                           | 근거                                                                                                                                                    | 고칠 수단                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 조건당 시연 수가 너무 적다     | 95 에피소드 ÷ 위치×방향 24 조합 ≈ 조합당 4 개. 성공 2 회가 모두 처음 보는 위치                                                                          | 데이터                                |
+| 픽셀 수준에서 깨지기 쉽다      | `image_transforms.enable=False`. 카메라 8 px 이동 → 목표 관절 4–8° 변화. 조명 저하 → 잡기 실패 13 회 중 5 회                                            | 학습 플래그 + 환경                    |
+| 누르는 힘이 기구 한계에 가깝다 | 정중앙 누르기 52/52 실패, 어깨 전류 234/250, 손목이 밀림 (C7)                                                                                           | 기구 / 힘 피드백 — 모델로는 못 고친다 |
+| 통제되지 않은 실험             | 2 회차에 데이터·카메라·조명이 한꺼번에 바뀜. 8 칸에 n=32. 오프라인 지표 없음                                                                            | 절차                                  |
+| action 의미가 갈라져 있다      | record 는 가드 적용 후 목표를 저장(패치 7), rollout/DAgger 는 적용 전 값을 저장 (`src/lerobot/rollout/strategies/core.py:302-305`, `dagger.py:396,578`) | 코드                                  |
+| 계측 빈틈                      | rollout 에 그리퍼 전류·실제 전송 목표가 없음. 사이드카가 데이터셋과 어긋날 수 있음 (`duplo/tools/episodes_meta.py:395`)                                 | 코드                                  |
 
-### Phase 0 — software, no hardware (start now)
+## 2. 권장 순서
 
-1. Extend patch 7 to rollout + DAgger: store sent action and gripper `Present_Current`.
-2. `episodes_meta.py` refuses to continue when its row count ≠ dataset `total_episodes`.
-3. Offline eval tool: held-out L1 per phase; ±8 px shift and ±30 % brightness perturbation. Gate before any robot trial.
-4. `--dataset.image_transforms.enable=true` in `train_command`.
+### Phase 0 — 소프트웨어, 하드웨어 없음 (지금 시작)
 
-### Phase 1 — environment (new dataset boundary; nothing before mixes with anything after)
+1. 패치 7 을 rollout + DAgger 로 확장: 실제 보낸 action 과 그리퍼 `Present_Current` 를 저장. 녹화 전에 합칠 스키마(`intervention`, `teleop_action`)를 정한다 (10/20판).
+2. `episodes_meta.py` 가 줄 수 ≠ 데이터셋 `total_episodes` 이면 진행을 거부.
+3. 오프라인 평가 도구: 구간별 held-out L1, ±8 px 이동·±30 % 밝기 교란. 로봇 시험 전 관문으로 쓴다.
+4. `train_command` 에 `--dataset.image_transforms.enable=true`.
 
-1. Bandwidth test: 3 × 640×480 MJPG @ 30 fps, 60 s, zero drops, direct motherboard ports. If it fails: PCIe USB controller, not a hub.
-2. Rigid frame holding cameras + baseplate; fiducials on baseplate corners; `camera_align.py check` for all cameras in the session hook. Baseplate clamped.
-3. Lighting: mains-powered, non-dimmable or high-frequency LED, one colour temperature, daylight blocked. Re-tune (`camera_tune.py`) and freeze controls; re-verify top-unit auto-WB or replace the unit.
-4. Cameras: top (tilted 10–15° toward the side opposite the arm, tightened to the working quadrant) · oblique (30–40° elevation, ~90° from arm approach, 40–60 cm, blue brick centred) · wrist (re-aimed 30–45° down at jaw tips, both brick ends visible when hovering).
-5. C10 test: 10 teleop trials watching the monitor only. If a human cannot align/press from the views, fix the layout before recording.
-6. r_c measurement (`press_test.py --points 2`) once with the new setup — separates "didn't align" from "can't seat".
+### Phase 1 — 환경 (새 데이터셋 경계: 이전 데이터와 이후 데이터는 섞지 않는다)
 
-### Phase 2 — data and evaluation protocol
+1. 대역폭 시험: 640×480 MJPG @ 30 fps 3 대, 60 s, 드롭 0, 메인보드 직결 포트. 실패하면 허브가 아니라 PCIe USB 컨트롤러.
+2. 카메라와 베이스플레이트를 잡는 단단한 프레임. 베이스플레이트 모서리에 기준 표식(fiducial). 세션 훅에서 모든 카메라에 `camera_align.py check`. 베이스플레이트는 클램프로 고정.
+3. 조명: 콘센트 전원, 밝기 조절 없는 또는 고주파 LED, 색온도 하나, 햇빛 차단. 다시 튜닝(`camera_tune.py`)하고 컨트롤을 고정. top 유닛 자동 WB 를 다시 검증하거나 유닛 교체.
+4. 카메라: top (팔 반대쪽으로 10–15° 기울여 작업 사분면에 맞춤) · 측면 비스듬히 (고도 30–40°, 팔 접근 방향과 약 90°, 40–60 cm, 파랑 브릭이 가운데) · 손목 (집게 끝을 향해 아래로 30–45° 다시 조준, 브릭 위에 떠 있을 때 양 끝이 보이게).
+5. 선택: 그리퍼 집게에 고무 패드 (10/20판).
+6. C10 시험: 모니터만 보고 텔레옵 10 회. 사람이 화면만으로 정렬·누르기를 못 하면 녹화 전에 배치를 고친다.
+7. 새 설정에서 r_c 측정(`press_test.py --points 2`) 1 회 — "정렬을 못 함" 과 "끼울 수 없음" 을 가른다.
 
-- Record denser, not wider: ~3 positions × 4 orientations × 12 ≈ 144 episodes; 2 s end-pause rule.
-- Hold out one full orientation for eval, not just positions.
-- Fixed trial grid and order, ≥ 48 trials per policy, failure code + start state in the synced sidecar.
+### Phase 2 — 데이터와 평가 절차
 
-### Phase 3 — ACT hyperparameter sweep (same data, offline-gated)
+- 넓게 말고 촘촘하게 녹화: 약 3 위치 × 4 방향 × 12 ≈ 144 에피소드. 끝에 2 s 정지 규칙.
+- 평가용으로 위치만이 아니라 방향 하나를 통째로 뺀다.
+- 고정된 시행 격자와 순서, 정책마다 ≥ 48 회, 시행마다 실패 코드 + 시작 상태를 동기화된 사이드카에.
 
-Defaults since September; several target the "averaging two valid approaches" hypothesis directly.
+### Phase 3 — ACT 하이퍼파라미터 탐색 (같은 데이터, 오프라인 관문 통과 후)
 
-| Knob (`configuration_act.py`) | Current | Try |
-| --- | --- | --- |
-| `image_transforms.enable` | False | True (always on from here) |
-| `chunk_size` | 100 (3.3 s) | 30 |
-| `use_vae` / `kl_weight` | True / 10.0 | `use_vae=false`, or KL 1.0 |
-| Image crop | none (300 tokens/cam, 900 with 3 cams) | crop to working region |
-| `dropout` | 0.1 | 0.2 |
-| `n_decoder_layers` | 1 | 7 (original ACT) — one run |
-| Temporal ensembling | on | keep |
+9 월부터 기본값 그대로다. 몇 개는 "두 가지 맞는 접근을 평균내 버린다" 는 가설을 직접 겨냥한다.
 
-### Phase 4 — DAgger (after Phase 0 items 1–2)
+| 설정 (`configuration_act.py`) | 지금                                 | 시도                         |
+| ----------------------------- | ------------------------------------ | ---------------------------- |
+| `image_transforms.enable`     | False                                | True (이후 항상)             |
+| `chunk_size`                  | 100 (3.3 s)                          | 30                           |
+| `use_vae` / `kl_weight`       | True / 10.0                          | `use_vae=false`, 또는 KL 1.0 |
+| 이미지 crop                   | 없음 (카메라당 300 토큰, 3 대면 900) | 작업 영역으로 crop           |
+| `dropout`                     | 0.1                                  | 0.2                          |
+| `n_decoder_layers`            | 1                                    | 7 (원래 ACT) — 1 회          |
+| temporal ensembling           | 켬                                   | 유지                         |
 
-- `lerobot-rollout --strategy.type=dagger --strategy.input_device=pedal`, keep `smooth_handover=true`.
-- Mechanics: policy drives to hover → pause: leader servos enable torque and are driven to the follower pose over 2 s (`control_utils.py:187-210`, `so_leader.py:133,155`) — hands off → correction: leader torque off, operator aligns, presses both ends, releases, retracts → correction key again saves the episode.
-- Target 30–50 corrections at the place/press state. Retrain on demos + corrections; same ≥ 48-trial protocol.
-- Caveats: leader gripper is driven to the policy's commanded (tighter) value — the guard catches it; hold the leader before torque-off to avoid sag.
+### Phase 4 — DAgger (Phase 0 의 1–2 이후)
 
-### Phase 5 — architecture / learning-method experiments (only if Phases 3–4 plateau)
+- `lerobot-rollout --strategy.type=dagger --strategy.input_device=pedal`, `smooth_handover=true` 유지.
+- 동작: 정책이 브릭 위 hover 까지 감 → 일시정지: 리더 서보 토크가 켜지고 2 s 동안 팔로워 자세로 끌려간다(`control_utils.py:187-210`, `so_leader.py:133,155`) — 이때 손을 뗀다 → 교정: 리더 토크 꺼짐, 조작자가 정렬하고 양 끝을 누르고 놓고 접는다 → 교정 키를 다시 누르면 에피소드 저장.
+- 목표: 놓기/누르기 상태에서 교정 30–50 회. 시연 + 교정으로 재학습, 같은 ≥ 48 회 절차로 평가.
+- 주의: 리더 그리퍼가 정책이 명령한(더 꽉 쥔) 값으로 끌려간다 — 가드가 잡아 준다. 토크가 꺼지기 전에 리더를 잡고 있어야 처지지 않는다.
 
-See sections 3–5.
+### Phase 5 — 구조·학습 방법 실험 (Phase 3–4 가 정체될 때만)
 
-## 3. Model candidates vs ACT
+3–5 절 참고.
 
-Hardware: RTX 3080 10 GB, 30 Hz closed loop, 2→3 cameras at 640×480.
+## 3. ACT 대비 모델 후보
 
-| Policy | Fits 10 GB | Keeps 30 Hz + ensembling | Adds | Verdict |
-| --- | --- | --- | --- | --- |
-| ACT (tuned) | yes | yes | unexplored headroom (Phase 3) | primary |
-| Diffusion Policy | yes (~250 M) | no — receding horizon = chunked execution, stochastic re-plans, `n_obs_steps=2`, needs `num_inference_steps≈10` | true multimodal actions (180° symmetry ambiguity) | one controlled run after Phase 3 |
-| SmolVLA (450 M) | yes | no — cannot infer per frame | pretrained VLA, language | weak fit for a precision task |
-| VQ-BeT | yes | partly | multimodal via VQ | asserts single camera (`configuration_vqbet.py:156`) — blocked |
-| multi_task_dit | yes | partly | small DiT | no robot pretraining; speculative |
-| π0 / π0.5 (3.3 B) | no (LoRA > 22 GB) | no | — | needs another GPU |
-| MolmoAct2 (~11 B) | no (inference 12.1 GiB, cheapest fine-tune 16.5 GiB, `docs/source/molmoact2.mdx:36-41`) | no (180 ms, open-loop chunks) | SO-101 checkpoint exists | not on this machine |
+하드웨어: RTX 3080 10 GB, 30 Hz 닫힌 루프, 카메라 2→3 대 640×480.
 
-Evidence on tight-tolerance insertion (NIST board): vision-only ACT 10 %, Diffusion 15 %, π0 19 %; tactile feedback 91 %. Architecture is not the lever for the press; contact/force feedback is (hence Phase 0 item 1).
+| 정책              | 10 GB 에 들어가나                                                                    | 30 Hz + ensembling 유지                                                                              | 얻는 것                                         | 판단                                                     |
+| ----------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
+| ACT (튜닝)        | 예                                                                                   | 예                                                                                                   | 아직 안 쓴 여지 (Phase 3)                       | 주력                                                     |
+| Diffusion Policy  | 예 (~250 M)                                                                          | 아니오 — receding horizon = 청크 실행, 확률적 재계획, `n_obs_steps=2`, `num_inference_steps≈10` 필요 | 진짜 다봉(multimodal) action (180° 대칭 모호성) | Phase 3 뒤 통제된 1 회                                   |
+| SmolVLA (450 M)   | 예                                                                                   | 아니오 — 매 프레임 추론 불가                                                                         | 사전학습 VLA, 언어                              | 정밀 과제에는 잘 안 맞음                                 |
+| VQ-BeT            | 예                                                                                   | 부분                                                                                                 | VQ 로 다봉                                      | 카메라 1 대만 허용 (`configuration_vqbet.py:156`) — 막힘 |
+| multi_task_dit    | 예                                                                                   | 부분                                                                                                 | 작은 DiT                                        | 로봇 사전학습 없음. 추측성                               |
+| π0 / π0.5 (3.3 B) | 아니오 (LoRA > 22 GB)                                                                | 아니오                                                                                               | —                                               | 다른 GPU 필요                                            |
+| MolmoAct2 (~11 B) | 아니오 (추론 12.1 GiB, 가장 싼 미세조정 16.5 GiB, `docs/source/molmoact2.mdx:36-41`) | 아니오 (180 ms, 열린 루프 청크)                                                                      | SO-101 체크포인트 있음                          | 이 기계에서는 안 됨                                      |
 
-RTC (real-time chunking) is in the repo but wired only into flow-matching VLAs (smolvla, pi0/pi05/pi0_fast, molmoact2, groot, evo1) — not ACT, not Diffusion.
+좁은 공차 삽입(NIST 보드) 근거: 시각만 쓰는 ACT 10 %, Diffusion 15 %, π0 19 %, 촉각 피드백 91 %. 누르기의 지렛대는 구조가 아니라 접촉/힘 피드백이다 (그래서 Phase 0 의 1).
 
-## 4. Temporal ensembling on Diffusion Policy
+RTC(real-time chunking)는 저장소에 있지만 flow-matching VLA(smolvla, pi0/pi05/pi0_fast, molmoact2, groot, evo1)에만 연결돼 있다 — ACT·Diffusion 은 아니다.
 
-- Mechanically trivial: `ACTTemporalEnsembler.update()` is model-agnostic (`modeling_act.py:221`); wrap `DiffusionPolicy.select_action` (`modeling_diffusion.py:125-160`) to query every frame. ~30–50 lines, in `duplo/tools/` or as local patch 8.
-- Latency: per-frame denoising = image encoding (2 obs steps × 3 cams) + K U-Net passes. Estimate 20–50 ms on the 3080 (추정) — measure offline first. Fallback: query every 2nd frame.
-- Conceptual trap: plain averaging collapses modes (left-approach sample + right-approach sample → midpoint), reproducing ACT's failure. Use warm-start denoising (initialise from the previous chunk shifted by one step + small noise) or a BID-style consistency check (resample on mode jump instead of averaging). Multimodality only matters at decision points; after commitment ensembling is harmless.
-- Verdict: plausible as "ensembling + warm-start"; "ensembling alone" discards the reason to use diffusion. Phase 5.
+## 4. Diffusion Policy 에 temporal ensembling
 
-## 5. Reinforcement learning
+- 기계적으로는 간단: `ACTTemporalEnsembler.update()` 는 모델과 무관하다(`modeling_act.py:221`). `DiffusionPolicy.select_action`(`modeling_diffusion.py:125-160`)을 감싸 매 프레임 질의. 30–50 줄, `duplo/tools/` 또는 로컬 패치 8.
+- 지연: 매 프레임 디노이징 = 이미지 인코딩(관측 2 스텝 × 카메라 3 대) + U-Net K 회. 3080 에서 20–50 ms 추정 — 먼저 오프라인으로 잰다. 안 되면 2 프레임마다 질의.
+- 개념상 함정: 그냥 평균하면 봉우리가 뭉개진다(왼쪽 접근 샘플 + 오른쪽 접근 샘플 → 가운데). ACT 의 실패를 그대로 재현한다. warm-start 디노이징(직전 청크를 한 칸 밀고 작은 노이즈를 더해 시작) 또는 BID 식 일관성 검사(봉우리가 바뀌면 평균 대신 다시 샘플)를 쓴다. 다봉성은 결정 지점에서만 중요하고, 결정 뒤에는 ensembling 이 해가 없다.
+- 판단: "ensembling + warm-start" 로는 그럴듯하다. "ensembling 만" 이면 diffusion 을 쓰는 이유가 사라진다. Phase 5.
 
-Not "into" ACT: ACT is a deterministic L1 chunk regressor; no distribution for policy gradients, no standard RL fine-tuning. Options:
+## 5. 강화학습
 
-| | DAgger | Residual RL on frozen ACT | HIL-SERL (`src/lerobot/rl/`, `docs/source/hilserl.mdx`) |
-| --- | --- | --- | --- |
-| Pipeline change | none | new SAC head outputting bounded deltas (±2–3°) during press; custom code | new policy (`gaussian_actor`), env wrapper, reward classifier; parallel system |
-| Signal per episode | dense supervised trajectory | sparse reward | sparse reward |
-| Needs reward classifier | no | yes | yes |
-| Resets | per episode (already doing) | human, 1–3 h online | human, 1–3 h online |
-| Exploration risk at press (234/250) | none | bounded | real — needs current-based termination |
-| Action space | joint | joint | EE deltas need URDF/IK (`gym_manipulator.py:415-418`; no SO-101 URDF here) or joint space |
+ACT "안에" 넣는 건 아니다: ACT 는 결정적인 L1 청크 회귀기라 policy gradient 를 위한 분포가 없고, 표준 RL 미세조정이 없다. 선택지:
 
-Order: DAgger → if place/press plateaus > ~50 % with residual fine-alignment failures, residual RL on frozen ACT → HIL-SERL as the larger bet. No learning method can press harder than the servo allows; r_c (Phase 1 item 6) comes first.
+|                                | DAgger                        | 고정된 ACT 위 residual RL                                    | HIL-SERL (`src/lerobot/rl/`, `docs/source/hilserl.mdx`)                                        |
+| ------------------------------ | ----------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| 파이프라인 변경                | 없음                          | 누르는 동안 제한된 보정(±2–3°)을 내는 새 SAC 헤드, 직접 작성 | 새 정책(`gaussian_actor`), env 래퍼, 보상 분류기. 별도 시스템                                  |
+| 에피소드당 신호                | 촘촘한 지도 궤적              | 드문 보상                                                    | 드문 보상                                                                                      |
+| 보상 분류기 필요               | 아니오                        | 예                                                           | 예                                                                                             |
+| 리셋                           | 에피소드마다 (지금 하는 방식) | 사람, 온라인 1–3 h                                           | 사람, 온라인 1–3 h                                                                             |
+| 누르기에서 탐색 위험 (234/250) | 없음                          | 제한됨                                                       | 실제로 있음 — 전류 기준 종료 필요                                                              |
+| action 공간                    | 관절                          | 관절                                                         | 끝단 델타는 URDF/IK 필요(`gym_manipulator.py:415-418`, 여기엔 SO-101 URDF 없음) 또는 관절 공간 |
 
-## 6. Hardware decisions reached
+순서: DAgger → 놓기/누르기가 ~50 % 넘어 정체되고 남은 실패가 미세 정렬이면 고정 ACT 위 residual RL → 더 큰 투자로 HIL-SERL. 어떤 학습 방법도 서보가 허용하는 것보다 세게 누를 수는 없다 — r_c (Phase 1 의 7) 가 먼저다.
 
-- Third camera: UVC module with M12 lens and reliable manual exposure/WB (OV9782-class). Prefer 3 identical units; otherwise JYU2C pair + one OV9782. Avoid a third JYU2C unless it passes `camera_tune.py --repeat 4`. Within-camera drift over time matters more than between-camera differences (per-camera MEAN_STD normalisation absorbs static offsets).
-- Layout: top + oblique + wrist. Two obliques only if C10 shows seating is unreadable from the top.
-- Lighting: mains, fixed colour temperature, no daylight.
+## 6. 정한 하드웨어
 
-## 7. Overall order
+- 세 번째 카메라: M12 렌즈에 수동 노출·WB 가 믿을 만한 UVC 모듈(OV9782 급). 같은 유닛 3 대가 좋고, 아니면 JYU2C 2 대 + OV9782 1 대. 세 번째 JYU2C 는 `camera_tune.py --repeat 4` 를 통과할 때만. 카메라 사이 차이보다 한 카메라의 시간에 따른 흔들림이 더 중요하다 (카메라별 MEAN_STD 정규화가 고정된 차이는 흡수한다).
+- 배치: top + 측면 비스듬히 + 손목. C10 에서 top 으로 끼워짐이 안 보일 때만 측면 2 대.
+- 조명: 콘센트 전원, 색온도 고정, 햇빛 없음.
 
-bandwidth → frame + lights + cameras → tune/freeze controls → C10 → r_c → Phase 0 code → record → train with augmentation → offline eval → 48-trial eval → ACT sweep → DAgger → retrain → same eval → (Phase 5 only if needed).
+## 7. 전체 순서
+
+대역폭 → 프레임 + 조명 + 카메라 → 컨트롤 튜닝·고정 → C10 → r_c → Phase 0 코드 → 녹화 → 증강 켜고 학습 → 오프라인 평가 → 48 회 평가 → ACT 탐색 → DAgger → 재학습 → 같은 평가 → (필요할 때만 Phase 5).

@@ -59,6 +59,16 @@ def main() -> int:
         dev + ". Links only show USB presence; motor power is confirmed by duplo/tools/identify_arms.py."
     )
 
+    # 2026-10-30: under the "balanced" power profile the 30 Hz ACT loop spent 21 ms median per tick and
+    # 15 % of ticks overran 33 ms (CPU clocks down between ticks); "performance" gives 10.8 ms and 0 %.
+    profile = _run("powerprofilesctl", "get")
+    if profile and profile != "performance":
+        lines.append("")
+        lines.append(
+            f"WARNING power profile is '{profile}', not 'performance': policy loops run late "
+            "(15 % of ticks > 33 ms measured 2026-10-30). Fix: powerprofilesctl set performance"
+        )
+
     procs = _run(
         "pgrep", "-af", "lerobot-|rerun_cli/rerun|duplo/tools/(teleop|motor_hold|gripper_guard_trial)"
     )

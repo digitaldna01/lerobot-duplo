@@ -1,17 +1,18 @@
 # 로컬 패치 (lerobot v0.6.1 대비)
 
-레포 루트는 lerobot v0.6.1 소스이고, 업스트림 대비 소스 변경은 아래 7개뿐이다. 나머지 우리 코드는 전부 `duplo/` 아래에 있다.
+레포 루트는 lerobot v0.6.1 소스이고, 업스트림 대비 소스 변경은 아래 8개뿐이다. 나머지 우리 코드는 전부 `duplo/` 아래에 있다.
 업스트림 파일을 고칠 때는 이 표에 줄을 추가하고, 코드에 `Local patch` 주석과 회귀 테스트를 함께 넣는다.
 
-| #   | 이름               | 파일                                                                                | 한 줄 요약                                                                   | 회귀 테스트                                                  |
-| --- | ------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 1   | 종료 시 토크 해제  | `src/lerobot/motors/motors_bus.py`                                                  | 모터 하나가 에러를 내도 나머지 모터 토크를 끝까지 해제, 예외 대신 경고       | `tests/motors/test_feetech.py`                               |
-| 2   | 쓰기 재시도        | `src/lerobot/motors/motors_bus.py`                                                  | 모든 쓰기 최소 2회 재시도 (`default_num_write_retries`)                      | `tests/motors/test_feetech.py`                               |
-| 3   | 녹화 경고 제한     | `src/lerobot/scripts/lerobot_record.py`                                             | "Record loop slower" 경고를 3초에 한 줄로. 리셋 구간 표시 옵션 전달          | —                                                            |
-| 4   | rerun 비차단       | `src/lerobot/utils/rerun_visualization.py`, `scripts/lerobot_teleoperate.py`        | 뷰어가 멈춰도 제어 루프·토크 해제가 막히지 않음                              | `tests/utils/test_rerun_visualization.py` ("Local patch" 절) |
-| 5   | 카메라 v4l2 컨트롤 | `src/lerobot/cameras/opencv/camera_opencv.py`, `configuration_opencv.py`            | `v4l2_controls` 를 첫 프레임 뒤에 하나씩 순서대로 전송                       | `tests/cameras/test_opencv.py` ("Local patch" 절)            |
-| 6   | 그리퍼 접촉 가드   | `src/lerobot/robots/so_follower/{gripper_guard,config_so_follower,so_follower}.py`  | 그리퍼가 막힌 채 계속 닫으라는 목표를 접촉 위치에서 고정 (기본 꺼짐)         | `tests/robots/test_so_follower_gripper_guard.py`             |
-| 7   | 녹화 action = 전송 | `src/lerobot/scripts/lerobot_record.py`, `configs/dataset.py`, `utils/constants.py` | `action` 에 팔로워에 실제 보낸 목표 저장, 옵션으로 `teleop_action` 별도 저장 | `tests/test_control_robot.py` (patch 7 테스트 2개)           |
+| #   | 이름                 | 파일                                                                                | 한 줄 요약                                                                                    | 회귀 테스트                                                  |
+| --- | -------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1   | 종료 시 토크 해제    | `src/lerobot/motors/motors_bus.py`                                                  | 모터 하나가 에러를 내도 나머지 모터 토크를 끝까지 해제, 예외 대신 경고                        | `tests/motors/test_feetech.py`                               |
+| 2   | 쓰기 재시도          | `src/lerobot/motors/motors_bus.py`                                                  | 모든 쓰기 최소 2회 재시도 (`default_num_write_retries`)                                       | `tests/motors/test_feetech.py`                               |
+| 3   | 녹화 경고 제한       | `src/lerobot/scripts/lerobot_record.py`                                             | "Record loop slower" 경고를 3초에 한 줄로. 리셋 구간 표시 옵션 전달                           | —                                                            |
+| 4   | rerun 비차단         | `src/lerobot/utils/rerun_visualization.py`, `scripts/lerobot_teleoperate.py`        | 뷰어가 멈춰도 제어 루프·토크 해제가 막히지 않음                                               | `tests/utils/test_rerun_visualization.py` ("Local patch" 절) |
+| 5   | 카메라 v4l2 컨트롤   | `src/lerobot/cameras/opencv/camera_opencv.py`, `configuration_opencv.py`            | `v4l2_controls` 를 첫 프레임 뒤에 하나씩 순서대로 전송                                        | `tests/cameras/test_opencv.py` ("Local patch" 절)            |
+| 6   | 그리퍼 접촉 가드     | `src/lerobot/robots/so_follower/{gripper_guard,config_so_follower,so_follower}.py`  | 그리퍼가 막힌 채 계속 닫으라는 목표를 접촉 위치에서 고정 (기본 꺼짐)                          | `tests/robots/test_so_follower_gripper_guard.py`             |
+| 7   | 녹화 action = 전송   | `src/lerobot/scripts/lerobot_record.py`, `configs/dataset.py`, `utils/constants.py` | `action` 에 팔로워에 실제 보낸 목표 저장, 옵션으로 `teleop_action` 별도 저장                  | `tests/test_control_robot.py` (patch 7 테스트 2개)           |
+| 8   | DAgger action = 전송 | `src/lerobot/rollout/configs.py`, `rollout/strategies/dagger.py`                    | `--strategy.record_sent_action=true` 면 교정 구간 `action` 에 실제 보낸 목표 저장 (기본 꺼짐) | `tests/test_rollout.py` (patch 8 테스트 2개)                 |
 
 P 게인은 0.6.x 에서 설정 필드라 패치가 아니다: `--robot.position_p_coefficient=24` (`armconfig.POSITION_P_COEFFICIENT`).
 
@@ -24,6 +25,7 @@ grep -c "_RerunLogWorker"           src/lerobot/utils/rerun_visualization.py    
 grep -c "_apply_v4l2_controls"      src/lerobot/cameras/opencv/camera_opencv.py   # 2  (패치 5)
 grep -c "gripper_guard"             src/lerobot/robots/so_follower/so_follower.py # 9  (패치 6)
 grep -c "TELEOP_ACTION"             src/lerobot/scripts/lerobot_record.py         # 4  (패치 7)
+grep -c "_recorded_action"          src/lerobot/rollout/strategies/dagger.py      # 3  (패치 8)
 
 uv run pytest tests/motors tests/utils/test_rerun_visualization.py tests/cameras/test_opencv.py \
   tests/robots/test_so_follower_gripper_guard.py tests/test_control_robot.py -q   # 161 passed, 4 skipped (2026-09-27)
@@ -61,6 +63,10 @@ JYU2C 카메라는 스트림이 시작될 때 노출을 자동으로 되돌린�
 
 업스트림은 주석과 달리 로봇이 바꾸기 전의 텔레옵 값을 `action` 으로 저장했다. 패치 7 은 `send_action()` 반환값(가드·`max_relative_target` 적용 후)을 저장한다. action 의 의미가 "리더 위치" 에서 "팔로워에 보낸 목표" 로 바뀌므로 **패치 7 이전 데이터셋(`duplo/stage0_practice`)과 섞지 않는다.** `--dataset.save_teleop_action=true` 를 주면 텔레옵 원입력이 `teleop_action` 피처로 따로 남는다 (이름이 `observation`/`action` 으로 시작하지 않아 정책은 무시, 진단 전용). `record_command()` 가 기본으로 붙인다. rollout 데이터셋은 아직 가드 적용 전 정책 출력을 저장한다 (패치 7 을 rollout 전략까지 확장할지는 [STATUS.md](STATUS.md) "결정 필요").
 
+### 8. DAgger action = 실제 전송 목표 (`rollout/configs.py`, `rollout/strategies/dagger.py`)
+
+업스트림 DAgger 는 교정 구간에 가드 적용 **전** 리더 값을 `action` 으로 저장한다 (`processed_teleop`). 패치 7 데이터셋(`stage2_pick` 등)은 가드 적용 **후** 목표를 저장하므로, 노랑을 쥔 구간에서 그리퍼 값이 갈라져 두 데이터를 섞을 수 없었다. `DAggerStrategyConfig.record_sent_action` (기본 `False`, 업스트림 동작 불변) 를 켜면 교정 구간(연속·교정만 두 모드 모두)에서 `robot.send_action()` 반환값을 저장한다 — SO 팔로워는 가드·`max_relative_target` 적용 후 `<모터>.pos` 를 돌려준다 (`so_follower.py` `send_action`). 반환값이 비면 업스트림처럼 텔레옵 값을 쓴다. 정책 구간(`intervention=False`, `record_autonomous=True` 일 때만 녹화)은 여전히 가드 전 정책 출력이다 — 교정만 녹화하는 기본 모드에서는 해당 없음. `armconfig.dagger_command()` 가 기본으로 켠다. (2026-10-30)
+
 ## 업스트림 동기화
 
 업스트림 이력은 이 레포에 없다. 필요하면:
@@ -69,4 +75,4 @@ JYU2C 카메라는 스트림이 시작될 때 노출을 자동으로 되돌린�
 git remote add upstream https://github.com/huggingface/lerobot.git && git fetch upstream
 ```
 
-업그레이드 시 위 7개 파일이 충돌 후보다. 각 패치의 회귀 테스트가 통과하는지로 보존 여부를 확인한다. 루트의 `AGENTS.md` 는 업스트림 파일이라 손대지 않고, 우리 지침은 `CLAUDE.md` 와 `.claude/` 에 둔다.
+업그레이드 시 위 패치 파일들이 충돌 후보다. 각 패치의 회귀 테스트가 통과하는지로 보존 여부를 확인한다. 루트의 `AGENTS.md` 는 업스트림 파일이라 손대지 않고, 우리 지침은 `CLAUDE.md` 와 `.claude/` 에 둔다.
