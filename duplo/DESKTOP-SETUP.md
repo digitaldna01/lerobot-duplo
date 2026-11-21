@@ -25,7 +25,7 @@ git lfs install && git lfs pull      # 테스트 아티팩트. 안 하면 tests/
 
 curl -LsSf https://astral.sh/uv/install.sh | sh   # ~/.local/bin 이 PATH 에 있는지 확인
 uv python pin 3.12                    # .python-version 은 gitignore. 26.04 시스템 파이썬은 3.14 라 uv 가 3.12 를 받아온다
-uv sync --locked --extra feetech --extra test --extra dev --extra dataset --extra viz --extra training
+uv sync --locked --extra feetech --extra test --extra dev --extra dataset --extra viz --extra training --extra xvla
 
 uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 # 기대: 2.11.0+cu128 True NVIDIA GeForce RTX 3080

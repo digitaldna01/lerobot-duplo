@@ -22,7 +22,7 @@ This repo is **lerobot v0.6.1 + 8 local patches + the `duplo/` project**: an SO-
 ## Key commands
 
 ```bash
-uv sync --locked --extra feetech --extra test --extra dev --extra dataset --extra viz --extra training
+uv sync --locked --extra feetech --extra test --extra dev --extra dataset --extra viz --extra training --extra xvla
 uv run python duplo/tools/identify_arms.py            # arms: serial, voltage, calibration, udev links (no motion)
 uv run pytest tests/motors tests/utils/test_rerun_visualization.py tests/cameras/test_opencv.py \
   tests/robots/test_so_follower_gripper_guard.py tests/test_control_robot.py -q   # patch regression: 161 passed, 4 skipped

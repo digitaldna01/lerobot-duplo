@@ -8,7 +8,9 @@
     DUPLO_FOLLOWER_PORT=/dev/ttyACM1 python duplo/tools/identify_arms.py
 """
 
+import json
 import os
+import shlex
 from dataclasses import dataclass
 from typing import Any
 
@@ -187,8 +189,6 @@ def apply_camera_controls(*names: str, reset_wb: bool = False) -> None:
 
 def cameras_json(*names: str) -> str:
     """--robot.cameras 에 넣을 JSON. 인자 없으면 top 만."""
-    import json
-
     names = names or ("top",)
     return json.dumps({n: CAMERAS[n] for n in names})
 
@@ -281,8 +281,10 @@ def rollout_command(
     reset_time_s: int = 15,
     task: str = "Pick up the Duplo brick and press it onto the baseplate.",
     temporal_ensemble: bool = True,
+    rename_map: dict[str, str] | None = None,
 ) -> str:
     """정책 실행·평가 녹화 (그리퍼 가드 포함, 카메라 2 대). repo_id 는 'duplo/rollout_*' 이어야 한다.
+    rename_map: 카메라 이름을 정책 입력 이름으로 바꿀 때 (X-VLA 는 `xvla_rollout_command`). None 이면 줄을 넣지 않는다.
     rollout 데이터셋은 패치 7 밖이라 action 에 가드 적용 전 정책 출력이 남는다 (STATUS.md 결정 필요).
 
     temporal_ensemble=True (기본, 2026-10-03 결정): ACT 를 매 프레임 질의하고 겹치는 청크를 가중 평균한다
@@ -296,6 +298,7 @@ def rollout_command(
     ensemble = (
         "  --policy.n_action_steps=1 --policy.temporal_ensemble_coeff=0.01 \\\n" if temporal_ensemble else ""
     )
+    rename = f"  --rename_map={shlex.quote(json.dumps(rename_map))} \\\n" if rename_map else ""
     return (
         "lerobot-rollout \\\n"
         f"  --robot.type={ROBOT_TYPE} --robot.port={FOLLOWER_PORT} --robot.id={FOLLOWER_ID} \\\n"
@@ -304,6 +307,7 @@ def rollout_command(
         f"  --robot.cameras='{cameras_json('top', 'wrist')}' \\\n"
         f"  --policy.path={policy_path} --policy.device=cuda \\\n"
         f"{ensemble}"
+        f"{rename}"
         f"  --strategy.type=episodic --fps={CAMERA_KW['fps']} \\\n"
         f"  --dataset.repo_id={repo_id} --dataset.root={dataset_root(repo_id)} \\\n"
         f"  --dataset.num_episodes={num_episodes} --dataset.episode_time_s={episode_time_s} "
@@ -343,6 +347,109 @@ def dagger_command(
         f"  --dataset.num_episodes={num_episodes} \\\n"
         "  --dataset.no_stamp=true --dataset.push_to_hub=false \\\n"
         f"  --task='{task}' --display_data=true"
+    )
+
+
+# --- X-VLA (duplo/docs/Herness-RPent.md §5, 2026-11-21 결정: vla_act = X-VLA-0.9B) ---------------
+# 메인 venv 에 `--extra xvla` (transformers) 가 있어야 한다.
+XVLA_BASE = "lerobot/xvla-base"  # 0.88 B, Florence-2 + soft prompt, Apache-2.0
+# 우리 카메라 → xvla-base 입력 슬롯. 세 번째 슬롯은 --policy.empty_cameras=1 로 비운다.
+# rollout 에도 같은 맵을 넘겨야 한다: lerobot-rollout 은 --rename_map 이 비면 카메라 검증에서 멈추고,
+# 체크포인트에 저장된 맵을 빈 맵으로 덮어쓴다 (src/lerobot/rollout/context.py, 2026-11-21 확인).
+XVLA_RENAME_MAP: dict[str, str] = {
+    "observation.images.top": "observation.images.image",
+    "observation.images.wrist": "observation.images.image2",
+}
+# 학습 모드. 2026-11-21 실측 (RTX 3080, duplo/stage2_pick, bf16, 데스크톱 앱이 약 1.3 GiB 차지):
+#   frozen_vlm (모드 A): VLM 고정, policy transformer + soft prompt 학습 311 M — bs8 6.1 GiB, 0.26 s/step
+#   full (모드 B): 전부 학습 879 M — bs2 8.4 GiB, 0.19 s/step, bs8 OOM. lerobot-train 에 gradient accumulation 없음
+XVLA_MODES: dict[str, dict[str, Any]] = {
+    "frozen_vlm": {"batch_size": 8, "freeze_vlm": True},
+    "full": {"batch_size": 2, "freeze_vlm": False},
+}
+
+
+def xvla_train_args(
+    repo_id: str,
+    job_name: str,
+    steps: int = 20000,
+    mode: str = "frozen_vlm",
+    episodes: list[int] | None = None,
+    init: str = XVLA_BASE,
+    output_dir: str | None = None,
+    batch_size: int | None = None,
+    log_freq: int = 500,
+    save_checkpoint: bool = True,
+) -> list[str]:
+    """X-VLA 미세조정 인자 목록 (lerobot-train 뒤에 붙는다). `xvla_train_command` 와 `train_vram_probe.py` 가 같이 쓴다.
+    init: 시작 체크포인트 (기본 xvla-base; 커뮤니티 SO-101 미세조정본이나 우리 체크포인트 경로도 가능).
+    output_dir: 기본은 TRAIN_OUTPUT_ROOT/job_name. batch_size: None 이면 모드 기본값 (XVLA_MODES)."""
+    if mode not in XVLA_MODES:
+        raise ValueError(f"X-VLA 학습 모드는 {sorted(XVLA_MODES)} 중 하나: {mode}")
+    m = XVLA_MODES[mode]
+    freeze = str(m["freeze_vlm"]).lower()
+    bs = batch_size or m["batch_size"]
+    args = [f"--dataset.repo_id={repo_id}", f"--dataset.root={dataset_root(repo_id)}"]
+    if episodes is not None:
+        args.append(f"--dataset.episodes=[{','.join(map(str, episodes))}]")
+    args += [
+        f"--policy.path={init}",
+        "--policy.dtype=bfloat16",
+        "--policy.action_mode=auto",  # 6 차원 절대 관절 목표 (도, 그리퍼 0–100)
+        f"--policy.freeze_vision_encoder={freeze}",
+        f"--policy.freeze_language_encoder={freeze}",
+        "--policy.train_policy_transformer=true",
+        "--policy.train_soft_prompts=true",
+        "--policy.empty_cameras=1",
+        f"--rename_map={json.dumps(XVLA_RENAME_MAP)}",
+        "--policy.device=cuda",
+        "--policy.push_to_hub=false",
+        f"--output_dir={output_dir or f'{TRAIN_OUTPUT_ROOT}/{job_name}'}",
+        f"--job_name={job_name}",
+        f"--batch_size={bs}",
+        f"--steps={steps}",
+        f"--save_freq={min(10000, steps)}",
+        f"--log_freq={log_freq}",
+        f"--save_checkpoint={str(save_checkpoint).lower()}",
+        "--wandb.enable=false",
+    ]
+    return args
+
+
+def xvla_train_command(
+    repo_id: str,
+    job_name: str,
+    steps: int = 20000,
+    mode: str = "frozen_vlm",
+    episodes: list[int] | None = None,
+    init: str = XVLA_BASE,
+) -> str:
+    """X-VLA 학습 명령 (팔을 움직이지 않는다, 백그라운드로 돌리고 로그는 출력 폴더 옆 .log).
+    20k 스텝 예상 시간: frozen_vlm 약 1.4 h, full 약 1.1 h (2026-11-21 스텝 시간 실측으로 계산)."""
+    args = xvla_train_args(repo_id, job_name, steps=steps, mode=mode, episodes=episodes, init=init)
+    lines = " \\\n".join(f"  {shlex.quote(a)}" for a in args)
+    return f"lerobot-train \\\n{lines} \\\n  > {TRAIN_OUTPUT_ROOT}/{job_name}.log 2>&1"
+
+
+def xvla_rollout_command(
+    policy_path: str,
+    repo_id: str,
+    num_episodes: int = 5,
+    episode_time_s: int = 30,
+    reset_time_s: int = 15,
+    task: str = "Pick up the Duplo brick and press it onto the baseplate.",
+) -> str:
+    """X-VLA 정책 실행·평가 녹화 (팔이 움직인다). temporal ensembling 은 ACT 전용이라 끈다: X-VLA 는 30 행동 청크를
+    통째로 실행하고 청크마다 약 93 ms 멈춘다 (2026-11-21 실측, 30 Hz 에서 약 3 틱). rename map 은 학습 때와 같아야 한다."""
+    return rollout_command(
+        policy_path,
+        repo_id,
+        num_episodes=num_episodes,
+        episode_time_s=episode_time_s,
+        reset_time_s=reset_time_s,
+        task=task,
+        temporal_ensemble=False,
+        rename_map=XVLA_RENAME_MAP,
     )
 
 
